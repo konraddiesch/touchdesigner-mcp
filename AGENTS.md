@@ -29,6 +29,8 @@ Name tests `*.test.ts` and place them in the appropriate unit or integration dir
 
 Use concise imperative subjects with prefixes such as `feat:`, `fix:`, `test:`, `docs:`, `chore:`, and `release:`. Add issue or PR numbers when applicable, for example `fix: include Python traceback (#184)`. Pull requests should explain the change, link issues, list verification commands, and call out generated artifacts. Include screenshots for visible output changes.
 
+**Branch policy:** commit on the fork's `konrad` branch only — `origin` is `git@github.com:konraddiesch/touchdesigner-mcp.git`, forked from `8beeeaaat/touchdesigner-mcp` (the upstream project; Derivative only publishes TouchDesigner itself). Never commit to the upstream or open a PR against it from this clone.
+
 ## Security & Configuration Tips
 
 Keep local services bound to `127.0.0.1` unless remote access is intentional. Never commit credentials or machine-specific MCP configuration. After changing `package.json` versions, run `npm run version` to synchronize all metadata.
