@@ -90,10 +90,16 @@ op('/project1/sandbox/noise1').outputConnectors[0].connect(op('/project1/sandbox
 
 The live session is RAM. Save explicitly, with the user's confirmation:
 
-- Main project → `.toe` **with explicit path**: `project.save('/abs/path/to/project.toe')`
-  - ⚠️ `project.save()` WITHOUT a path saves as an INCREMENTING numbered file (`project.36.toe`, ...). Never do this — numbered `.toe` files are TD's auto-versioning, not the working file.
+- Main project → `.toe` **with explicit path**: `project.save('/abs/path/to/project.toe')`. This is Save-As semantics: exactly that file is written and the version chain is left alone, so the artifact is deterministic. Prefer it.
   - If the project references external `.tox` files, `project.save(path, saveExternalToxs=True)` also writes those `.tox` files. Confirm with the user which variant is wanted.
-- Only the main `.toe` is typically version-controlled; numbered `.toe` files, backups and crash autosaves are usually ignored — check the project's `.gitignore`.
+- `project.save()` with **no** path is plain *Save*, and the increment is documented TD behaviour, not a fault — `Project_Class`: "path (Optional) If not provided the default/current filename is incremented and used". Use the explicit path for predictability, but never present the no-path form as broken.
+
+**Numbered `.toe` files are TouchDesigner's own save history — expected, not debris.**
+
+- Preferences → General → *Increment Filename when Saving* (on by default): "the name of your `.toe` file will have a number suffix that increments every time you save the file. This does not happen with Save As, only with Save." With *Copy to Backup Folder* the older versions move into `Backup/` beside the project; *Create Link Filename when Saving* keeps the un-numbered `project.toe` mirroring the most recent save.
+- Docs, *Troubleshooting in TouchDesigner*: "every time you save your project, an incremented version is saved in your work folder and the prior file placed in the Backup folder. This ensures that you can jump back to previous working versions." That chain is the user's rollback path.
+- Therefore: **never delete, prune, rename or "clean up" `project.N.toe`, `Backup/`, or `CrashAutoSave*`** — not even when they look like duplicates of the open project. Do not call them junk, leftovers or anomalies, and do not offer to remove them; act only if the user explicitly asks.
+- Being gitignored is a version-control decision (one canonical `.toe` in git), **not** a statement that the files are disposable. Read the project's `.gitignore` to learn which name is canonical, not which files are rubbish.
 
 ### 7. Error triage
 
@@ -136,4 +142,5 @@ Especially costly with fast/compact models — follow these strictly:
 - ❌ Retry failed connections in a loop.
 - ❌ Long or blocking scripts (no `time.sleep` loops, no infinite loops, no heavy file I/O).
 - ❌ Delete or overwrite nodes/files without explicit user confirmation.
+- ❌ Treat numbered `.toe` files, `Backup/` or `CrashAutoSave*` as junk to tidy up — that is TD's documented save history (see Persistence). Never propose deleting them.
 - ❌ Batch many blind edits → one change, verify, then the next.

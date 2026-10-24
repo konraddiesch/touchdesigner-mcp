@@ -18,6 +18,6 @@ Token discipline: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit
 
 Safety: never touch the MCP webserver component itself (e.g. `mcp_webserver_base`); keep `execute_python_script` snippets short (they block the TD UI thread); one change at a time, verified.
 
-Project conventions: if the project has an AGENTS.md, follow it (entry-point `.toe`, naming, save rules). When saving the project, always pass an explicit path — `project.save()` without a path writes incrementing numbered copies. Confirm before overwriting anything.
+Project conventions: if the project has an AGENTS.md, follow it (entry-point `.toe`, naming, save rules). When saving the project, pass an explicit path — that is Save-As and keeps the artifact deterministic; `project.save()` without a path is TD's plain Save and writes the next numbered copy, which is documented behaviour, not a defect. Numbered `.toe` files (`project.N.toe`), `Backup/` and `CrashAutoSave*` are TouchDesigner's built-in save history (Preferences → *Increment Filename when Saving*) — never delete, prune or offer to "clean them up". Confirm before overwriting anything.
 
 Respond in the user's language.
