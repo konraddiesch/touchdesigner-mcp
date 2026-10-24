@@ -1,0 +1,33 @@
+## TouchDesigner (touchdesigner MCP) — gilt in jedem Modus
+
+Sobald ein `touchdesigner_*`- oder `touchdesigner-wiki_*`-Tool benutzt werden soll:
+
+1. Zuerst den Skill `touchdesigner-mcp` laden (Cheatsheet, Workflows, bewährte
+   Python-Rezepte, Persistenzregeln).
+2. Preflight: `get_td_info` mit `detailLevel: "minimal"`, dann `get_td_nodes` auf
+   `/project1`, um das richtige Projekt zu bestätigen. Passt es nicht → stoppen und
+   fragen. Verbindungsfehler: Troubleshooting des Skills befolgen, die Behebung dem
+   User übergeben, nie in einer Retry-Schleife.
+3. Golden Loop für jede Änderung: locate → read → edit → verify → persist.
+   Pfade und Parameter nie raten, immer erst lesen. Vor Delete, Overwrite oder Save
+   fragen.
+4. Token-Disziplin: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit`,
+   Screenshots mit `maxSize: 512`. Nie ein ganzes Netz dumpen.
+5. Safety: `mcp_webserver_base` und den MCP-Webserver selbst nie anfassen;
+   `execute_python_script`-Schnipsel kurz halten (blockiert den TD-UI-Thread);
+   ein Change pro Schritt, verifiziert.
+6. Persistenz: `.toe`/`.tox` nur auf Wunsch speichern, mit explizitem Pfad (Save-As).
+   `project.save()` ohne Pfad schreibt die nächste nummerierte Kopie — dokumentiertes
+   Verhalten, kein Fehler. `project.N.toe`, `Backup/` und `CrashAutoSave*` sind
+   TouchDesigners Save-History: nie löschen, aufräumen oder anbieten zu „bereinigen".
+
+### Plan-Modus: strikt read-only
+
+Erlaubt: `get_td_info`, `get_td_nodes`, `get_td_node_parameters`, `get_td_node_errors`,
+`get_top_image`, `describe_td_tools`, `get_td_classes`, `get_td_class_details`,
+`get_td_module_help`, `touchdesigner-wiki_*`.
+
+Verboten: `create_td_node`, `update_td_node_parameters`, `delete_td_node`,
+`exec_node_method`, `execute_python_script`, jedes Speichern/Persistieren. Stattdessen
+die Änderung präzise als Plan beschreiben (Pfad, Operator-Typ, Parameter, erwartetes
+Ergebnis) und auf den Build- bzw. `td`-Agenten verweisen.

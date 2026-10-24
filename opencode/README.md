@@ -11,6 +11,7 @@ skill it drives.
 |---|---|
 | `agents/td.md` | `~/.config/opencode/agent/td.md` — primary agent, preflight + golden loop, `ask` on delete/script |
 | `commands/td.md` | `~/.config/opencode/command/td.md` — `/td <task>`, runs in the `td` agent |
+| `instructions/td-always.md` | referenced from `opencode.jsonc` → `"instructions"`: ambient TD rules that apply in **every** agent and mode, including the built-in `plan` agent |
 
 ## Install (symlinks, so edits here take effect immediately)
 
@@ -23,8 +24,26 @@ The `touchdesigner-mcp` skill itself is packaged content and lives in the plugin
 `plugin/touchdesigner/skills/touchdesigner-mcp/SKILL.md`, symlinked to
 `~/.config/opencode/skills/touchdesigner-mcp/SKILL.md`.
 
-opencode reads its configuration at startup, so a new or moved file needs a restart
-(the skill text itself is re-read per session).
+`instructions/td-always.md` is **not** symlinked — opencode only reads instruction
+files that are referenced from the config, so `~/.config/opencode/opencode.jsonc`
+carries the absolute path directly:
+
+```jsonc
+"instructions": [
+  "/mnt/c/Code/touchdesigner-mcp/opencode/instructions/td-always.md"
+]
+```
+
+It is deliberately short: it only holds the trigger ("load the skill before the first
+TD call"), the non-negotiables (preflight, golden loop, token discipline, safety,
+persistence) and the read-only rule for plan mode. The detailed playbook stays in the
+skill, and the agent-specific bits (temperature, `ask` permissions) stay in
+`agents/td.md` — so the three files do not drift apart.
+
+opencode watches its configuration: adding the `instructions` entry was picked up
+mid-session (the file was injected into the running session without a restart). If a
+new or moved file does not show up, restart opencode — and note that the skill text is
+re-read per session either way.
 
 ## Runtime wiring (one directory — this clone *is* the server)
 
