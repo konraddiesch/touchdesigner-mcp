@@ -40,10 +40,32 @@ persistence) and the read-only rule for plan mode. The detailed playbook stays i
 skill, and the agent-specific bits (temperature, `ask` permissions) stay in
 `agents/td.md` — so the three files do not drift apart.
 
-opencode watches its configuration: adding the `instructions` entry was picked up
-mid-session (the file was injected into the running session without a restart). If a
-new or moved file does not show up, restart opencode — and note that the skill text is
-re-read per session either way.
+## Permissions — TD writes only from the `td` agent
+
+`~/.config/opencode/opencode.jsonc` carries a global, fail-closed rule set:
+
+```jsonc
+"permission": {
+  "touchdesigner_*": "deny",        // catch-all, must come first (last match wins)
+  "touchdesigner_get_*": "allow",   // get_td_info, get_td_nodes, get_top_image, ...
+  "touchdesigner_describe_*": "allow",
+  "touchdesigner-wiki_*": "allow"
+}
+```
+
+Only `agents/td.md` overrides it (`permission: touchdesigner_*: allow`, then `ask` on
+`delete_td_node` and `execute_python_script`). Agent rules are merged over the global
+ones, so every other agent — `build`, `plan`, `general`, `explore`, subagents — gets
+the read-only set and never sees `create_td_node`, `update_td_node_parameters`,
+`delete_td_node`, `exec_node_method` or `execute_python_script` in its tool list.
+
+Verified live: with the rules in place the `build` agent's catalog held exactly the
+nine read-only TD tools. Changing the agent frontmatter needs an opencode restart;
+changing `opencode.jsonc` is picked up without one.
+
+Adding the `instructions` entry was picked up mid-session as well (the file was injected
+into the running session without a restart). If a new or moved file does not show up,
+restart opencode — and note that the skill text is re-read per session either way.
 
 ## Runtime wiring (one directory — this clone *is* the server)
 

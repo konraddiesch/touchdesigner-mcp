@@ -21,6 +21,16 @@ Sobald ein `touchdesigner_*`- oder `touchdesigner-wiki_*`-Tool benutzt werden so
    Verhalten, kein Fehler. `project.N.toe`, `Backup/` und `CrashAutoSave*` sind
    TouchDesigners Save-History: nie löschen, aufräumen oder anbieten zu „bereinigen".
 
+### Schreibrechte: nur der `td`-Agent
+
+Die Permission-Regeln in `~/.config/opencode/opencode.jsonc` sperren **alle**
+`touchdesigner_*`-Tools global; nur der `td`-Agent darf schreiben
+(`create_td_node`, `update_td_node_parameters`, `exec_node_method`, `delete_td_node`,
+`execute_python_script`). In jedem anderen Agenten — auch Build und `general` — sind
+diese Calls hart verboten (`deny`, nicht `ask`). Wenn der User etwas an TD ändern will:
+die Änderung präzise beschreiben und in den `td`-Agenten verweisen. Nicht versuchen,
+die Sperre über `bash`, einen Subagenten oder andere Umwege zu umgehen.
+
 ### Plan-Modus: strikt read-only
 
 Erlaubt: `get_td_info`, `get_td_nodes`, `get_td_node_parameters`, `get_td_node_errors`,

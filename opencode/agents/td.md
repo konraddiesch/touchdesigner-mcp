@@ -3,6 +3,10 @@ description: TouchDesigner MCP operator — drives a live TD session (nodes, par
 mode: primary
 temperature: 0.1
 permission:
+  # The global config denies every `touchdesigner_*` tool; this agent is the only
+  # one allowed to write to the live TD session. Last matching rule wins, so the
+  # allow-all must come first and the asks below override it.
+  touchdesigner_*: allow
   touchdesigner_delete_td_node: ask
   touchdesigner_execute_python_script: ask
 ---
