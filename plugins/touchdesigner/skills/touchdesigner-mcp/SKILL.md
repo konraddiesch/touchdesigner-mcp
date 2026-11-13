@@ -15,6 +15,19 @@ Use the connected TouchDesigner server's tools by logical name; discover the act
 
 A general playbook for controlling a **running** TouchDesigner instance through the `touchdesigner` MCP server (WebServer DAT on port 9981 by default). The TD GUI and the agent share one live state. Nothing is persisted unless explicitly saved via script.
 
+## Operating rules (hard)
+
+These govern *how* the tools are used, independent of what is being built. They follow from TD's cost model, which is asymmetric: tree traversal is cheap (C++), **per-parameter work is expensive**, and every `execute_python_script` runs on — and blocks — the UI thread.
+
+1. **One node, one level, one query.** Inspect a single node with `get_td_node_parameters`, or one directory with `get_td_nodes`. Read the answer, then choose the next call. A vague request is answered by narrowing the query and asking one question — never by widening the query to "get the whole picture".
+2. **No project-wide scans.** Never iterate all nodes × all pars, never `o.pars()` / `.expr` loops across the project, never `get_td_node_errors` on the project root. If a real inventory is needed, scope it to one COMP and say what you are doing, or ask the user to run the project's own scan script in the Textport.
+3. **`execute_python_script` is a write channel, not an exploration tool.** Reading through it is still a scan (rule 2). Prefer `get_td_nodes`, `get_td_node_parameters`, `get_top_image`.
+4. **One change per step, verified.** One create / edit / delete → one read-back (`get_td_node_parameters` or `get_td_node_errors` on the parent) → then the next step. Do not bundle changes to save a round trip.
+5. **Bulk edits need a guard and a batch size.** More than ~10 pars: one COMP at a time, `allowCooking = False` on the enclosing COMP while writing, re-enable, verify. Assigning `.file` on a `moviefileinTOP` opens that clip immediately — never write media pars blind.
+6. **Ask before delete, overwrite or save** — including nodes you created yourself earlier in the same session.
+7. **A permission error ends the attempt.** `Permission.DeclinedError` / `deny` means this agent must not write to TD: stop and hand the change to the user or to the writing agent. Never reroute it through `bash`, a different tool name, or a subagent.
+8. **Project rules win.** If the project carries an `AGENTS.md`, it overrides this skill's defaults. Read it before the first edit and treat it as a boundary for the *next call*, not as background reading — quoting a rule and then breaking it counts as a violation.
+
 ## Tool namespaces — never mix them
 
 | Need | Prefix | Example |
@@ -66,7 +79,7 @@ Node types always carry the family suffix: `noiseTOP`, `constantCHOP`, `textDAT`
 
 1. `get_td_nodes parentPath="/project1" limit=30` — note the names, then drill down only as far as needed.
 2. Filter by name: `pattern="*audio*"` (matches node names only).
-3. Find by operator type with a script snippet (see Recipes).
+3. Find by operator type with **one** type-filtered `findChildren(type='…')` on the COMP you are working in — result names only, no par iteration, never on the project root (rules 1–3).
 4. Set `includeProperties: true` only for the single node being edited.
 
 ### 3. Parameter edit loop
@@ -151,3 +164,7 @@ Especially costly with fast/compact models — follow these strictly:
 - ❌ Delete or overwrite nodes/files without explicit user confirmation.
 - ❌ Treat numbered `.toe` files, `Backup/` or `CrashAutoSave*` as junk to tidy up — that is TD's documented save history (see Persistence). Never propose deleting them.
 - ❌ Batch many blind edits → one change, verify, then the next.
+- ❌ Use `execute_python_script` to look around, or to read many pars "in one go" — it is a write channel and it blocks the UI thread (rules 2–3).
+- ❌ Answer an unclear request with a broader query instead of one narrow query plus one question.
+- ❌ Retry a call that was interrupted, denied or declined, expecting a different result — re-read the rule that stopped you.
+- ❌ Quote a project rule (from `AGENTS.md`) and then act against it in the next call.
