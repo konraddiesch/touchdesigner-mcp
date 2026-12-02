@@ -25,6 +25,15 @@ Use ESM TypeScript, tabs, and double quotes; let Biome organize imports. Use cam
 
 Name tests `*.test.ts` and place them in the appropriate unit or integration directory. Use Vitest globals and `vi.mock` or in-memory fakes. Add regression coverage for bug fixes, especially compatibility, transport, and TouchDesigner client changes. Run the narrow suite while developing, then `npm test` and `npm run lint` before submitting.
 
+## Review Focus
+
+- Test-first: a behavior change without a corresponding test is a blocker; bug fixes start with a regression test.
+- Prefer contract-first changes: update `src/api/index.yml`, then run `npm run gen` and review the regenerated handlers and client. Never hand-edit generated output (`dist/`, `src/gen/`, `td/modules/td_server/`).
+- Transport, compatibility and TouchDesigner-client changes need regression tests; a green suite without new coverage is a finding.
+- Python must stay 3.9-compatible (`Optional[X]`, no PEP 604 unions).
+- After a version bump, confirm `npm run version` synchronized all metadata.
+- Generated artifacts are not reviewed as source; check the generator input instead.
+
 ## Commit & Pull Request Guidelines
 
 Use concise imperative subjects with prefixes such as `feat:`, `fix:`, `test:`, `docs:`, `chore:`, and `release:`. Add issue or PR numbers when applicable, for example `fix: include Python traceback (#184)`. Pull requests should explain the change, link issues, list verification commands, and call out generated artifacts. Include screenshots for visible output changes.
