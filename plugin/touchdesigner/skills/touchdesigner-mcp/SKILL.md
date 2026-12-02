@@ -103,9 +103,9 @@ op('/project1/sandbox/noise1').outputConnectors[0].connect(op('/project1/sandbox
 
 The live session is RAM. Save explicitly, with the user's confirmation:
 
-- Main project → `.toe` **with explicit path**: `project.save('/abs/path/to/project.toe')`. This is Save-As semantics: exactly that file is written and the version chain is left alone, so the artifact is deterministic. Prefer it.
-  - If the project references external `.tox` files, `project.save(path, saveExternalToxs=True)` also writes those `.tox` files. Confirm with the user which variant is wanted.
-- `project.save()` with **no** path is plain *Save*, and the increment is documented TD behaviour, not a fault — `Project_Class`: "path (Optional) If not provided the default/current filename is incremented and used". Use the explicit path for predictability, but never present the no-path form as broken.
+- Main project, routine save → `project.save()` **without** a path. This is TD's plain *Save* and increments the numbered filename, preserving the save-history chain (`Project_Class`: "the default/current filename is incremented and used"). Never present the increment as broken.
+- An explicit path is a deliberate Save-As/branch: exactly that file is written, but the increment chain resets to `<project>.1.toe` (observed 2026-12-02). Use it only when the user explicitly wants a new artifact/branch; confirm first.
+  - If the project references external `.tox` files, `project.save(path, saveExternalToxs=True)` also writes those `.tox` files.
 
 **Numbered `.toe` files are TouchDesigner's own save history — expected, not debris.**
 
@@ -140,9 +140,9 @@ for c in op('/project1/sandbox').children:
 # tidy network layout
 n = op('/project1/sandbox/noise1'); n.nodeX, n.nodeY = 0, 0
 
-# save component as .tox / save project with explicit path
+# save component as .tox / routine project save (increments the chain)
 op('/project1/sandbox').save('/abs/path/component.tox')
-project.save('/abs/path/project.toe')
+project.save()
 ```
 
 ## Anti-patterns (do NOT)

@@ -31,6 +31,6 @@ you own graph/par wiring, loader DATs, and live verification. Sync is last-write
 commit before switching between TD and an external editor. Prefer native TD mechanisms
 and verify their behavior in the docs before building infrastructure.
 
-Project conventions: if the project has an AGENTS.md, follow it (entry-point `.toe`, naming, save rules). When saving the project, pass an explicit path — that is Save-As and keeps the artifact deterministic; `project.save()` without a path is TD's plain Save and writes the next numbered copy, which is documented behaviour, not a defect. Numbered `.toe` files (`project.N.toe`), `Backup/` and `CrashAutoSave*` are TouchDesigner's built-in save history (Preferences → *Increment Filename when Saving*) — never delete, prune or offer to "clean them up". Confirm before overwriting anything.
+Project conventions: if the project has an AGENTS.md, follow it (entry-point `.toe`, naming, save rules). For routine saves, call `project.save()` **without** a path: TD increments the numbered filename and keeps the save-history chain intact. An explicit path is a deliberate Save-As/branch — it resets the increment chain to `<project>.1.toe` (observed 2026-12-02), so do not use it for routine saves; confirm with the user before a Save-As. Numbered `.toe` files (`project.N.toe`), `Backup/` and `CrashAutoSave*` are TouchDesigner's built-in save history (Preferences → *Increment Filename when Saving*) — never delete, prune or offer to "clean them up". Confirm before overwriting anything.
 
 Respond in the user's language.

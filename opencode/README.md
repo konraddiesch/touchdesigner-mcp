@@ -81,7 +81,7 @@ externaltox = /Users/konraddiesch/Code/touchdesigner-mcp/td/mcp_webserver_base.t
 server — there is no extract copy and no symlink to keep in sync. The old
 `~/TouchDesigner/touchdesigner-mcp` (a symlink to `td/` for one afternoon) and
 `touchdesigner-mcp.extract-v2.1.0` were removed on 2026-10-18, and the par value was
-persisted by saving the main `.toe` with an explicit path.
+persisted by saving the main `.toe` with `project.save()` (no path; increments the numbered chain).
 
 Two consequences:
 

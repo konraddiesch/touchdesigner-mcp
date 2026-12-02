@@ -16,10 +16,12 @@ Sobald ein `touchdesigner_*`- oder `touchdesigner-wiki_*`-Tool benutzt werden so
 5. Safety: `mcp_webserver_base` und den MCP-Webserver selbst nie anfassen;
    `execute_python_script`-Schnipsel kurz halten (blockiert den TD-UI-Thread);
    ein Change pro Schritt, verifiziert.
-6. Persistenz: `.toe`/`.tox` nur auf Wunsch speichern, mit explizitem Pfad (Save-As).
-   `project.save()` ohne Pfad schreibt die nächste nummerierte Kopie — dokumentiertes
-   Verhalten, kein Fehler. `project.N.toe`, `Backup/` und `CrashAutoSave*` sind
-   TouchDesigners Save-History: nie löschen, aufräumen oder anbieten zu „bereinigen".
+6. Persistenz: `.toe`/`.tox` nur auf Wunsch speichern. Für routine saves `project.save()`
+   **ohne** Pfad verwenden — TD inkrementiert die nummerierte Datei und erhält die
+   Save-History. Ein expliziter Pfad ist ein bewusstes Save-As/ein Branch und setzt die
+   Zählung auf `<project>.1.toe` zurück (beobachtet 2026-12-02) — nicht für routine saves.
+   `project.N.toe`, `Backup/` und `CrashAutoSave*` sind TouchDesigners Save-History: nie
+   löschen, aufräumen oder anbieten zu „bereinigen".
 
 ### Schreibrechte: nur der `td`-Agent
 
