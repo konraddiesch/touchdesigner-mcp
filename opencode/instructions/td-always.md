@@ -13,9 +13,12 @@ Sobald ein `touchdesigner_*`- oder `touchdesigner-wiki_*`-Tool benutzt werden so
    fragen.
 4. Token-Disziplin: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit`,
    Screenshots mit `maxSize: 512`. Nie ein ganzes Netz dumpen.
-5. Safety: `mcp_webserver_base` und den MCP-Webserver selbst nie anfassen;
-   `execute_python_script`-Schnipsel kurz halten (blockiert den TD-UI-Thread);
-   ein Change pro Schritt, verifiziert.
+5. Safety: `mcp_webserver_base` und den MCP-Webserver selbst nie anfassen.
+   **Hard rule — UI thread:** `execute_python_script` **niemals ungefragt**, nur mit
+   ausdrücklicher Zustimmung für genau diesen Call; ein Call pro Schritt, **nie parallel**;
+   keine Schleifen über Nodes, Pars oder Channels. **Projektweite Scans und
+   `tools/scripts/td_path_scan.py` sind Textport-only und user-run — niemals über MCP.**
+   Im Zweifel: nicht ausführen, fragen. Ein Change pro Schritt, verifiziert.
 6. Persistenz: `.toe`/`.tox` nur auf Wunsch speichern. Für routine saves `project.save()`
    **ohne** Pfad verwenden — TD inkrementiert die nummerierte Datei und erhält die
    Save-History. Ein expliziter Pfad ist ein bewusstes Save-As/ein Branch und setzt die

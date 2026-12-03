@@ -28,6 +28,16 @@ These govern *how* the tools are used, independent of what is being built. They 
 7. **A permission error ends the attempt.** `Permission.DeclinedError` / `deny` means this agent must not write to TD: stop and hand the change to the user or to the writing agent. Never reroute it through `bash`, a different tool name, or a subagent.
 8. **Project rules win.** If the project carries an `AGENTS.md`, it overrides this skill's defaults. Read it before the first edit and treat it as a boundary for the *next call*, not as background reading — quoting a rule and then breaking it counts as a violation.
 
+### UI thread (hard rule)
+
+- **Never block the TD UI thread unasked.** `execute_python_script` runs on the UI thread;
+  only call it when the user explicitly asks for that specific call. One call per step,
+  **never parallel**, no loops over nodes/pars/channels.
+- **Never run `td_path_scan.py` or any project-wide / whole-network scan through MCP.**
+  The scan is **Textport-only and user-run**; if it is needed, ask the user to run it in the
+  Textport, otherwise report "not run".
+- No exceptions and no rationale overrides. If unsure: stop and ask.
+
 ## Tool namespaces — never mix them
 
 | Need | Prefix | Example |

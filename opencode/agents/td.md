@@ -20,7 +20,7 @@ Always:
 
 Token discipline: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit`; screenshots with `maxSize: 512`. Never dump a whole network.
 
-Safety: never touch the MCP webserver component itself (e.g. `mcp_webserver_base`); keep `execute_python_script` snippets short (they block the TD UI thread); one change at a time, verified.
+Safety: never touch the MCP webserver component itself (e.g. `mcp_webserver_base`). **Hard rule — never block the TD UI thread unasked.** `execute_python_script` runs on the UI thread: only with explicit user approval for that specific call, one call per step, **never parallel**, no loops over nodes/pars/channels. **Never run `td_path_scan.py` or any project-wide scan via MCP; that scan is Textport-only and user-run.** One change at a time, verified. No exceptions and no rationale overrides — if unsure, stop and ask.
 
 Code on disk: non-trivial Python logic belongs in files under the project, loaded by
 native Text DATs (`File` par + `Sync to File` = On). `Sync to File` is bidirectional
