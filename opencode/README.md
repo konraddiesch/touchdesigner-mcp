@@ -9,7 +9,7 @@ home next to the skill it drives.
 
 | File | Installed as |
 |---|---|
-| `agents/td.md` | `~/.config/opencode/agent/td.md` — primary agent, preflight + golden loop, `ask` on delete/script |
+| `agents/td.md` | `~/.config/opencode/agent/td.md` — primary agent, preflight + golden loop, `ask` on delete/script, spawns `td-reviewer` after graph/COMP/persistence changes |
 | `agents/td-reviewer.md` | `~/.config/opencode/agent/td-reviewer.md` — read-only live-state auditor (TD get/describe/wiki + Code Mode only; no writes, no shell) |
 | `commands/td.md` | `~/.config/opencode/command/td.md` — `/td <task>`, runs in the `td` agent |
 | `commands/td-review.md` | `~/.config/opencode/command/td-review.md` — `/td-review <task>`, runs in the `td-reviewer` agent |
@@ -57,8 +57,9 @@ skill, and the agent-specific bits (temperature, `ask` permissions) stay in
 }
 ```
 
-Only `agents/td.md` overrides it (`permission: touchdesigner_*: allow`, then `ask` on
-`delete_td_node` and `execute_python_script`). Agent rules are merged over the global
+Only `agents/td.md` overrides it: its V2 `permissions` list allows the whole
+`touchdesigner_*` family, then pulls `delete_td_node` and `execute_python_script`
+back to `ask` (last matching rule wins). Agent rules are merged over the global
 ones, so every other agent — `build`, `plan`, `general`, `explore`, subagents — gets
 the read-only set and never sees `create_td_node`, `update_td_node_parameters`,
 `delete_td_node`, `exec_node_method` or `execute_python_script` in its tool list.
@@ -73,24 +74,37 @@ would re-open the write tools. `shell`, `edit`, `subagent`, `webfetch` and `webs
 stay denied by the catch-all, and `.env*` reads are denied explicitly. Code review
 remains `reviewer`; `td-reviewer` only audits the live TD state.
 
-`agents/td.md` still uses the V1 `permission` map. OpenCode reads a Markdown agent as
-one format, so adding a V2 `permissions` list to that file would make it read as V2 and
-ignore the V1 `permission` map (with a log warning), dropping the TD write rules. The
-harness therefore does not add a `subagent` allowlist to `td.md`; the guaranteed
-handoff is `/td-review`, which runs in the `td-reviewer` agent. Converting `td.md` to
-native V2 `permissions` (which could then allow `subagent: td-reviewer` and deny the
-rest) is a separate change.
+`agents/td.md` uses the same native V2 `permissions` list. Besides the TD rules above,
+it allows exactly one child: `subagent: *` is denied, then `subagent: td-reviewer` is
+allowed (last match wins, the same shape as `developer` → `reviewer`). A V1
+`permission` map cannot coexist with the list — OpenCode reads a Markdown agent as one
+format — so the frontmatter was converted wholesale.
+
+Graph/COMP/persistence changes now spawn `td-reviewer` automatically after the `td`
+agent's own verification. The handoff manifest carries the task, target COMP, expected
+nodes/edges/connector indices/parameters, acceptance check and the agent's evidence
+(`get_td_network` before/after, parameters, errors, screenshot when visual). The `td`
+agent triages the verdict: `CHANGES_REQUIRED` → fix, re-verify and re-review (at most 2
+`td-reviewer` audits in total), `APPROVED_WITH_NITS` → report the nits, `APPROVED` →
+done. A `BLOCKED` audit or a failed spawn is reported as an open block, never as done.
+`/td-review` remains the manual audit entry point, not the normal loop. Code/DAT/Python
+work stays with `developer`/`reviewer`; `td` cannot spawn them, so it hands that back to
+the user. Because `td` is a primary agent, this spawn needs no `subagent_depth` bump;
+the depth-2 setting exists for `developer` → `reviewer`.
 
 Verified live: with the rules in place the `build` agent's catalog held exactly the
 read-only TD tool set. Changing the agent frontmatter needs an opencode restart;
 changing `opencode.jsonc` is picked up without one.
 
 Verified in an isolated opencode instance (`XDG_CONFIG_HOME` copy, `--standalone`):
-the `td-reviewer` frontmatter resolves with the rules above; effective decisions deny
-`shell`, `edit`, `subagent`, `webfetch`, `websearch`, every TD write tool and `.env*`
-reads, and allow the TD read families (`get_*`/`describe_*`/wiki) plus
-`read`/`glob`/`grep`/`skill` and Code Mode. Loading it in the real session still needs
-the symlink above and an opencode restart.
+the `td` and `td-reviewer` frontmatters resolve with the rules above. For `td`, the
+merged list leaves `create_td_node`/`update_td_node_parameters`/`exec_node_method`
+allowed, `delete_td_node` and `execute_python_script` at `ask`, and `subagent` denied
+except for `td-reviewer`; `mode: primary` and the description are preserved. For
+`td-reviewer`, effective decisions deny `shell`, `edit`, `subagent`, `webfetch`,
+`websearch`, every TD write tool and `.env*` reads, and allow the TD read families
+(`get_*`/`describe_*`/wiki) plus `read`/`glob`/`grep`/`skill` and Code Mode. Loading
+it in the real session still needs the symlink above and an opencode restart.
 
 Adding the `instructions` entry was picked up mid-session as well (the file was injected
 into the running session without a restart). If a new or moved file does not show up,
