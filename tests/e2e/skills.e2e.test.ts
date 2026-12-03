@@ -1,3 +1,5 @@
+import { readdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import {
 	Client,
 	StreamableHTTPClientTransport,
@@ -23,16 +25,16 @@ import {
  * size, SHA-256 digest and frontmatter against the published entry, so a pass
  * here means the wire format is what a conforming host verifies.
  */
-const SKILL_NAMES = [
-	"debug",
-	"fundamentals",
-	"launch",
-	"overview",
-	"perf",
-	"python-api",
-	"setup",
-	"snapshot",
-];
+// Derived from the tree the server actually serves, so a fork-local skill
+// does not fail an expectation written against the upstream set. The sort
+// matches the catalog's listing order.
+const SKILLS_ROOT = fileURLToPath(
+	new URL("../../plugins/touchdesigner/skills", import.meta.url),
+);
+const SKILL_NAMES = readdirSync(SKILLS_ROOT, { withFileTypes: true })
+	.filter((entry) => entry.isDirectory())
+	.map((entry) => entry.name)
+	.sort();
 
 async function exerciseSkills(client: Client) {
 	expect(

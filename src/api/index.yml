@@ -1,7 +1,7 @@
 info:
   description: OpenAPI schema for generating TouchDesigner API client code
   title: TouchDesigner API
-  version: 1.6.1
+  version: 1.7.0
 
 openapi: 3.1.0
 
@@ -16,6 +16,8 @@ paths:
     $ref: ./paths/api/nodes/detail.yml
   /api/nodes/errors:
     $ref: ./paths/api/nodes/errors.yml
+  /api/nodes/network:
+    $ref: ./paths/api/nodes/network.yml
   /api/td/classes:
     $ref: ./paths/api/td/classes/list.yml
   /api/td/classes/{className}:
@@ -35,6 +37,14 @@ components:
       $ref: ./components/schemas/TdNode.yml
     TdNodeFamilyType:
       $ref: ./components/schemas/TdNodeFamilyType.yml
+    TdNetwork:
+      $ref: ./components/schemas/TdNetwork.yml
+    TdNetworkConnection:
+      $ref: ./components/schemas/TdNetworkConnection.yml
+    TdNetworkEndpoint:
+      $ref: ./components/schemas/TdNetworkEndpoint.yml
+    TdNetworkNode:
+      $ref: ./components/schemas/TdNetworkNode.yml
     TdNodeError:
       $ref: ./components/schemas/TdNodeError.yml
     TdNodeErrorReport:

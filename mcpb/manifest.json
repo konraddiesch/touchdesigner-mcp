@@ -55,6 +55,10 @@
       "description": "Get Python help() documentation for TouchDesigner modules and classes"
     },
     {
+      "name": "get_td_network",
+      "description": "Read the wiring of one COMP's direct children - nodes and connections - without a project-wide scan"
+    },
+    {
       "name": "get_td_class_details",
       "description": "Get detailed documentation for TouchDesigner Python classes"
     },

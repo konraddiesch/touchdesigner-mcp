@@ -9,6 +9,7 @@ import {
 	GetModuleHelpQueryParams,
 	GetNodeDetailQueryParams,
 	GetNodeErrorsQueryParams,
+	GetNodeNetworkQueryParams,
 	GetNodesQueryParams,
 	GetTdPythonClassDetailsParams,
 	UpdateNodeBody,
@@ -25,6 +26,7 @@ import {
 	formatNodeDetails,
 	formatNodeErrors,
 	formatNodeList,
+	formatNodeNetwork,
 	formatScriptResult,
 	formatTdInfo,
 	formatUpdateNodeResult,
@@ -305,6 +307,44 @@ if (report.incomplete) {
 			});
 		},
 		schema: GetNodeErrorsQueryParams.extend(formattingOptionsSchema.shape),
+	}),
+	defineTool({
+		category: "nodes",
+		description:
+			"Read the wiring of one COMP's direct children: its nodes and the regular operator wires between them. Read-only and one level deep, never a project-wide scan. maxNodes caps how many children are read; external wires are opt-in with includeExternal. Intended for wiring inspection instead of execute_python_script. COMP hierarchy connectors are out of scope.",
+		errorComment: REFERENCE_COMMENT,
+		example: `import { getTdNetwork } from './servers/touchdesigner/getTdNetwork';
+
+const network = await getTdNetwork({
+  parentPath: '/project1/sandbox',
+  includeExternal: false,
+});
+
+for (const connection of network.connections ?? []) {
+  console.log(
+    \`\${connection.source.path}[out \${connection.source.connectorIndex}] -> \` +
+      \`\${connection.target.path}[in \${connection.target.connectorIndex}]\`,
+  );
+}
+
+// Edges to siblings excluded by pattern/maxNodes are omitted, not external.
+// Set includeExternal to also read wires that leave parentPath.`,
+		name: TOOL_NAMES.GET_TD_NETWORK,
+		returns:
+			"Nodes (path, name, opType), internal connections, external connections when requested, plus truncation counters and warnings. Every connection has an output source and an input target, each with its connectorIndex.",
+		run: async ({ params, tdClient }) => {
+			const { detailLevel, limit, responseFormat, ...queryParams } = params;
+			const result = await tdClient.getNodeNetwork(queryParams);
+			if (!result.success) {
+				throw result.error;
+			}
+			return formatNodeNetwork(result.data, {
+				detailLevel: detailLevel ?? "summary",
+				limit,
+				responseFormat,
+			});
+		},
+		schema: GetNodeNetworkQueryParams.extend(formattingOptionsSchema.shape),
 	}),
 	defineTool({
 		category: "nodes",

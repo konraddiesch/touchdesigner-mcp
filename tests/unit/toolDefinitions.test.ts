@@ -69,6 +69,22 @@ describe("deriveParameters", () => {
 		expect(byName.responseFormat?.type).toBe("'json' | 'yaml' | 'markdown'");
 	});
 
+	it("exposes the network read params and their bounds", () => {
+		const params = byTool(TOOL_NAMES.GET_TD_NETWORK);
+		const byName = Object.fromEntries(params.map((p) => [p.name, p]));
+
+		expect(byName.parentPath).toMatchObject({ required: true, type: "string" });
+		expect(byName.pattern).toMatchObject({ required: false, type: "string" });
+		expect(byName.includeExternal).toMatchObject({
+			required: false,
+			type: "boolean",
+		});
+		// The schema default makes maxNodes optional input for the caller.
+		expect(byName.maxNodes).toMatchObject({ required: false, type: "number" });
+		expect(byName.detailLevel).toBeDefined();
+		expect(byName.responseFormat?.type).toBe("'json' | 'yaml' | 'markdown'");
+	});
+
 	it("renders composite types (record, array<union>) from the schema", () => {
 		const update = Object.fromEntries(
 			byTool(TOOL_NAMES.UPDATE_TD_NODE_PARAMETERS).map((p) => [p.name, p]),

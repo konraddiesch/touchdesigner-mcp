@@ -55,6 +55,14 @@ class ApiServiceProtocol(Protocol):
 
 	def get_node_errors(self, node_path: str) -> Result: ...
 
+	def get_node_network(
+		self,
+		parent_path: str,
+		pattern: Optional[str] = None,
+		include_external: bool = False,
+		max_nodes: int = 200,
+	) -> Result: ...
+
 	def get_td_python_class_details(self, class_name: str) -> Result: ...
 
 	def get_td_python_classes(self) -> Result: ...

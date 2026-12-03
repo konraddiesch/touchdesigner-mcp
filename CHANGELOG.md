@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Upgrade Notes
+
+**Re-import the TouchDesigner component to use `get_td_network`.** The MCP API version moves to `1.7.0` because the new endpoint lives in `td/modules/mcp/`, which is baked into `mcp_webserver_base.tox`. Without the new component the tool reports an unknown route; every other tool keeps working, and a `1.6.1` component is above `minApiVersion` (`1.3.0`), so the connection is accepted with an "Update Recommended" notice. The Node server self-updates through the documented `npx -y touchdesigner-mcp-server@latest` config on the next MCP client restart.
+
+### Added
+
+- **A read-only network topology read path, `get_td_network`** (`GET /api/nodes/network`), answers how one COMP level is wired without a project-wide scan or an `execute_python_script` call. It returns the direct children (`path`, `name`, `opType`; no unstable numeric id) and the regular operator wires as an output `source` and input `target`, each carrying its `connectorIndex`. Internal connections join two listed children; connections that leave the COMP are returned separately and only when `includeExternal` is true; an edge to a sibling excluded by `pattern` or `maxNodes` is omitted rather than misclassified as external. Nodes are sorted by path and connections by source path, source connector index, target path, and target connector index. `maxNodes` (default 200, max 1000) caps the read after the pattern filter and path sort, `truncated`/`omittedNodes` report what was left unread, a hard connection cap reports `omittedConnections`, and per-node or per-connector read failures land in `warnings` instead of failing the call. v1 covers regular operator wires only; COMP hierarchy connectors (`inputCOMPConnectors`/`outputCOMPConnectors`) are explicitly out of scope. Additive API contract change: the MCP API version moves to `1.7.0` (`src/api/index.yml`, `td/modules/utils/version.py`, `pyproject.toml`, and `mcpCompatibility.expectedApiVersion` in `package.json`), so the TouchDesigner component must be updated for the new endpoint; the npm package version is unchanged.
+
 ## [2.3.0] - 2026-11-28
 
 ### Upgrade Notes
