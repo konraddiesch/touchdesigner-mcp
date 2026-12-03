@@ -18,6 +18,10 @@ Sobald ein `touchdesigner_*`- oder `touchdesigner-wiki_*`-Tool benutzt werden so
    ausdrücklicher Zustimmung für genau diesen Call; ein Call pro Schritt, **nie parallel**;
    keine Schleifen über Nodes, Pars oder Channels. **Projektweite Scans und
    `tools/scripts/td_path_scan.py` sind Textport-only und user-run — niemals über MCP.**
+   Scans sind **ultima ratio**: erst alle anderen Wege ausschöpfen (`get_td_info`,
+   `get_td_node_parameters`, `get_td_node_errors` auf einem Node, `get_top_image`, repo-seitig
+   `check_paths`, Textport des Users). Ist ein Scan dann unvermeidbar: **vorher fragen** und
+   begründen, was versucht wurde. Niemals selbst ausführen.
    Im Zweifel: nicht ausführen, fragen. Ein Change pro Schritt, verifiziert.
 6. Persistenz: `.toe`/`.tox` nur auf Wunsch speichern. Für routine saves `project.save()`
    **ohne** Pfad verwenden — TD inkrementiert die nummerierte Datei und erhält die

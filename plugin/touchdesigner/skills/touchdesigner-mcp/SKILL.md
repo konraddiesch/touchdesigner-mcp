@@ -29,6 +29,10 @@ These govern *how* the tools are used, independent of what is being built. They 
 - **Never run `td_path_scan.py` or any project-wide / whole-network scan through MCP.**
   The scan is **Textport-only and user-run**; if it is needed, ask the user to run it in the
   Textport, otherwise report "not run".
+- **Scans are ultima ratio, not a tool.** Exhaust every other path first — `get_td_info`,
+  `get_td_node_parameters`, `get_td_node_errors` on one node, `get_top_image`, repo-side
+  `check_paths`, or the user's Textport. If a scan is still unavoidable, **stop and ask the
+  user before**; name what you tried and why nothing else works. Never run it yourself.
 - No exceptions and no rationale overrides. If unsure: stop and ask.
 
 ## Tool namespaces — never mix them

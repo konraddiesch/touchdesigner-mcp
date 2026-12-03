@@ -20,7 +20,7 @@ Always:
 
 Token discipline: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit`; screenshots with `maxSize: 512`. Never dump a whole network.
 
-Safety: never touch the MCP webserver component itself (e.g. `mcp_webserver_base`). **Hard rule — never block the TD UI thread unasked.** `execute_python_script` runs on the UI thread: only with explicit user approval for that specific call, one call per step, **never parallel**, no loops over nodes/pars/channels. **Never run `td_path_scan.py` or any project-wide scan via MCP; that scan is Textport-only and user-run.** One change at a time, verified. No exceptions and no rationale overrides — if unsure, stop and ask.
+Safety: never touch the MCP webserver component itself (e.g. `mcp_webserver_base`). **Hard rule — never block the TD UI thread unasked.** `execute_python_script` runs on the UI thread: only with explicit user approval for that specific call, one call per step, **never parallel**, no loops over nodes/pars/channels. **Never run `td_path_scan.py` or any project-wide scan via MCP; that scan is Textport-only and user-run.** Scans are **ultima ratio**: exhaust every other path first (`get_td_info`, `get_td_node_parameters`, `get_td_node_errors` on one node, `get_top_image`, repo-side `check_paths`, the user's Textport). If a scan is still unavoidable, **stop and ask the user before** and name what you tried. Never run it yourself. One change at a time, verified. No exceptions and no rationale overrides — if unsure, stop and ask.
 
 Code on disk: non-trivial Python logic belongs in files under the project, loaded by
 native Text DATs (`File` par + `Sync to File` = On). `Sync to File` is bidirectional
