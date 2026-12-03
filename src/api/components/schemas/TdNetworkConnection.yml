@@ -1,0 +1,10 @@
+type: object
+description: A wire from an output connector to an input connector.
+required:
+  - source
+  - target
+properties:
+  source:
+    $ref: ./TdNetworkEndpoint.yml
+  target:
+    $ref: ./TdNetworkEndpoint.yml

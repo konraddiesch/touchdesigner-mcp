@@ -19,9 +19,9 @@ A general playbook for controlling a **running** TouchDesigner instance through 
 
 These govern *how* the tools are used, independent of what is being built. They follow from TD's cost model, which is asymmetric: tree traversal is cheap (C++), **per-parameter work is expensive**, and every `execute_python_script` runs on — and blocks — the UI thread.
 
-1. **One node, one level, one query.** Inspect a single node with `get_td_node_parameters`, or one directory with `get_td_nodes`. Read the answer, then choose the next call. A vague request is answered by narrowing the query and asking one question — never by widening the query to "get the whole picture".
+1. **One node, one level, one query.** Inspect a single node with `get_td_node_parameters`, one directory with `get_td_nodes`, or one level of wiring with `get_td_network`. Read the answer, then choose the next call. A vague request is answered by narrowing the query and asking one question — never by widening the query to "get the whole picture".
 2. **No project-wide scans.** Never iterate all nodes × all pars, never `o.pars()` / `.expr` loops across the project, never `get_td_node_errors` on the project root. If a real inventory is needed, scope it to one COMP and say what you are doing, or ask the user to run the project's own scan script in the Textport.
-3. **`execute_python_script` is a write channel, not an exploration tool.** Reading through it is still a scan (rule 2). Prefer `get_td_nodes`, `get_td_node_parameters`, `get_top_image`.
+3. **`execute_python_script` is a write channel, not an exploration tool.** Reading through it is still a scan (rule 2). Prefer `get_td_nodes`, `get_td_node_parameters`, `get_td_network`, `get_top_image`. Read wiring with `get_td_network`; write wiring with the connector arrays.
 4. **One change per step, verified.** One create / edit / delete → one read-back (`get_td_node_parameters` or `get_td_node_errors` on the parent) → then the next step. Do not bundle changes to save a round trip.
 5. **Bulk edits need a guard and a batch size.** More than ~10 pars: one COMP at a time, `allowCooking = False` on the enclosing COMP while writing, re-enable, verify. Assigning `.file` on a `moviefileinTOP` opens that clip immediately — never write media pars blind.
 6. **Ask before delete, overwrite or save** — including nodes you created yourself earlier in the same session.
@@ -45,6 +45,7 @@ If tool parameters are unclear, call `touchdesigner_describe_td_tools` — it re
 |---|---|---|
 | Connection check | `get_td_info` | `detailLevel: "minimal"` |
 | List / find nodes | `get_td_nodes` | `parentPath`, `pattern` (name glob), `limit`, `includeProperties: false` |
+| Read wiring | `get_td_network` | `parentPath`, `pattern`, `includeExternal: false`, `maxNodes` |
 | Read parameters | `get_td_node_parameters` | `nodePath`, `detailLevel: "summary"` |
 | Set parameters | `update_td_node_parameters` | `nodePath`, `properties` (exact par names!) |
 | Create node | `create_td_node` | `parentPath`, `nodeType` (e.g. `noiseTOP`), `nodeName` |
@@ -59,7 +60,7 @@ Node types always carry the family suffix: `noiseTOP`, `constantCHOP`, `textDAT`
 
 ## Golden loop (every change)
 
-1. **Locate** — `get_td_nodes` on the parent path. NEVER guess node paths or names.
+1. **Locate** — `get_td_nodes` on the parent path, and `get_td_network` to see how its children are already wired. NEVER guess node paths or names.
 2. **Read** — `get_td_node_parameters` before updating; reuse the exact parameter names returned.
 3. **Edit** — one logical change at a time (`create_td_node` / `update_td_node_parameters` / `execute_python_script`).
 4. **Verify** — `get_td_node_errors` on the parent COMP; `get_top_image` (`maxSize: 512`) only when the visual result matters.
@@ -92,10 +93,12 @@ Node types always carry the family suffix: `noiseTOP`, `constantCHOP`, `textDAT`
 
 1. Ensure the parent COMP exists (`get_td_nodes`); create with `create_td_node nodeType="containerCOMP"` if not.
 2. Create each node; TD may rename duplicates (`noise1` → `noise2`) — always use the names returned by `create_td_node`.
-3. Wire only after all nodes exist:
+3. Read the existing wiring with `get_td_network` on the parent COMP before changing it, so you connect into the right inputs instead of duplicating a wire. Wire only after all nodes exist:
 
 ```python
-op('/project1/sandbox/noise1').outputConnectors[0].connect(op('/project1/sandbox/level1'))
+op("/project1/sandbox/noise1").outputConnectors[0].connect(
+	op("/project1/sandbox/level1")
+)
 ```
 
 4. Lay out for readability (`nodeX`, `nodeY`), then `get_td_node_errors` on the parent, then screenshot the terminal TOP.
@@ -131,24 +134,27 @@ The live session is RAM. Save explicitly, with the user's confirmation:
 
 ```python
 # find nodes by operator type (recursive)
-[(c.name, c.path) for c in op('/project1').findChildren(type='noiseTOP')]
+[(c.name, c.path) for c in op("/project1").findChildren(type="noiseTOP")]
 
 # wire output 0 of A into first input of B
-op('/project1/sandbox/noise1').outputConnectors[0].connect(op('/project1/sandbox/level1'))
+op("/project1/sandbox/noise1").outputConnectors[0].connect(
+	op("/project1/sandbox/level1")
+)
 
 # disconnect an input
-op('/project1/sandbox/level1').inputConnectors[0].disconnect()
+op("/project1/sandbox/level1").inputConnectors[0].disconnect()
 
 # batch parameter set, guarded
-for c in op('/project1/sandbox').children:
-    if 'opacity' in c.par:
-        c.par.opacity = 0.5
+for c in op("/project1/sandbox").children:
+	if "opacity" in c.par:
+		c.par.opacity = 0.5
 
 # tidy network layout
-n = op('/project1/sandbox/noise1'); n.nodeX, n.nodeY = 0, 0
+n = op("/project1/sandbox/noise1")
+n.nodeX, n.nodeY = 0, 0
 
 # save component as .tox / routine project save (increments the chain)
-op('/project1/sandbox').save('/abs/path/component.tox')
+op("/project1/sandbox").save("/abs/path/component.tox")
 project.save()
 ```
 
@@ -158,13 +164,13 @@ Especially costly with fast/compact models — follow these strictly:
 
 - ❌ Guess node paths, names, or parameter names → read first.
 - ❌ Mix tool namespaces (`touchdesigner_*` vs `touchdesigner-wiki_*` vs project-local servers).
-- ❌ Dump whole networks or raw verbose JSON → `detailLevel: "summary"`, `limit`, `pattern`.
+- ❌ Dump whole networks or raw verbose JSON → `detailLevel: "summary"`, `limit`, `pattern`; `get_td_network` reads exactly one COMP level, never the project.
 - ❌ Retry failed connections in a loop.
 - ❌ Long or blocking scripts (no `time.sleep` loops, no infinite loops, no heavy file I/O).
 - ❌ Delete or overwrite nodes/files without explicit user confirmation.
 - ❌ Treat numbered `.toe` files, `Backup/` or `CrashAutoSave*` as junk to tidy up — that is TD's documented save history (see Persistence). Never propose deleting them.
 - ❌ Batch many blind edits → one change, verify, then the next.
-- ❌ Use `execute_python_script` to look around, or to read many pars "in one go" — it is a write channel and it blocks the UI thread (rules 2–3).
+- ❌ Use `execute_python_script` to look around, to read many pars "in one go", or to discover wiring — it is a write channel and it blocks the UI thread (rules 2–3). Use `get_td_network` for wiring.
 - ❌ Answer an unclear request with a broader query instead of one narrow query plus one question.
 - ❌ Retry a call that was interrupted, denied or declined, expecting a different result — re-read the rule that stopped you.
 - ❌ Quote a project rule (from `AGENTS.md`) and then act against it in the next call.

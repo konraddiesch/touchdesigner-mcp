@@ -31,6 +31,13 @@ class IApiService(Protocol):
 	def get_module_help(self, module_name: str) -> Result: ...
 	def get_node_detail(self, node_path: str) -> Result: ...
 	def get_node_errors(self, node_path: str) -> Result: ...
+	def get_node_network(
+		self,
+		parent_path: str,
+		pattern: Optional[str] = None,
+		include_external: bool = False,
+		max_nodes: int = 200,
+	) -> Result: ...
 	def update_node(self, node_path: str, properties: dict[str, Any]) -> Result: ...
 	def exec_node_method(
 		self, node_path: str, method: str, args: list, kwargs: dict
@@ -156,6 +163,134 @@ class TouchDesignerApiService(IApiService):
 	def get_node(self, node_path: str) -> Result:
 		"""Alias for get_node_detail for backwards compatibility"""
 		return self.get_node_detail(node_path)
+
+	def get_node_network(
+		self,
+		parent_path: str,
+		pattern: Optional[str] = None,
+		include_external: bool = False,
+		max_nodes: int = 200,
+	) -> Result:
+		"""Read the wiring of the direct children of exactly one COMP.
+
+		This is deliberately one level deep: nodes are ``parent_path``'s
+		direct children and connections are the regular operator wires
+		between them. Internal and external wires are kept apart. An edge to
+		a sibling that ``pattern`` or ``maxNodes`` left out is neither: it is
+		not external (it does not leave the COMP) and it cannot be internal
+		(one endpoint is not listed), so it is omitted.
+
+		Only regular operator connectors are read. COMP hierarchy connectors
+		(``inputCOMPConnectors``/``outputCOMPConnectors``) are out of scope
+		for v1.
+
+		Read failures are not fatal: a node or connector that cannot be read
+		is skipped and described in ``warnings``, so one broken connector
+		cannot hide the rest of the network.
+		"""
+
+		include_external = _coerce_bool(include_external)
+		max_nodes = _coerce_int(max_nodes, 200)
+		# The OpenAPI contract enforces 1..1000; a direct service call can
+		# still bypass that, and an uncapped or negative value would either
+		# scan everything or return nothing while claiming success.
+		max_nodes = max(1, min(1000, max_nodes))
+
+		parent = td.op(parent_path)
+		if parent is None or not parent.valid:
+			return error_result(f"Parent node not found at path: {parent_path}")
+		if not parent.isCOMP:
+			return error_result(
+				f"Parent node is not a COMP and has no children: {parent_path}"
+			)
+
+		# The resolved path is the scope every boundary check compares with;
+		# the caller's spelling may carry a trailing slash or a glob.
+		scope = parent.path
+		try:
+			if pattern:
+				children = parent.findChildren(name=pattern, depth=1)
+			else:
+				children = parent.findChildren(depth=1)
+		except Exception as exc:
+			log_message(
+				f"Error reading children of {scope}: {str(exc)}",
+				LogLevel.WARNING,
+			)
+			return error_result(f"Failed to read children of {scope}: {str(exc)}")
+
+		children = sorted(children or [], key=lambda child: getattr(child, "path", ""))
+		truncated = len(children) > max_nodes
+		omitted_nodes = max(len(children) - max_nodes, 0)
+
+		warnings = []
+		nodes = []
+		for child in children[:max_nodes]:
+			try:
+				nodes.append(
+					{
+						"path": child.path,
+						"name": child.name,
+						"opType": child.OPType,
+					}
+				)
+			except Exception as exc:
+				warnings.append(
+					f"Skipped node {getattr(child, 'path', '?')}: {str(exc)}"
+				)
+
+		listed = {node["path"] for node in nodes}
+		connections = []
+		external = []
+		for child in children[:max_nodes]:
+			child_path = getattr(child, "path", None)
+			# A child whose summary could not be built is already warned
+			# about; its wires would have no endpoint to name.
+			if child_path not in listed:
+				continue
+			try:
+				internal_edges, external_edges = _collect_network_connections(
+					child,
+					child_path,
+					scope,
+					listed,
+					include_external,
+					warnings,
+				)
+			except Exception as exc:  # noqa: BLE001
+				# The collection itself is guarded as a backstop: every read
+				# inside it has its own guard, but a broken connector must
+				# never be able to fail the whole network read.
+				warnings.append(
+					f"Could not read connections of {child_path}: {str(exc)}"
+				)
+				continue
+			connections.extend(internal_edges)
+			external.extend(external_edges)
+
+		connections.sort(key=_network_connection_sort_key)
+		external.sort(key=_network_connection_sort_key)
+		omitted_connections = 0
+		if len(connections) > _NETWORK_CONNECTION_CAP:
+			omitted_connections += len(connections) - _NETWORK_CONNECTION_CAP
+			connections = connections[:_NETWORK_CONNECTION_CAP]
+		remaining = _NETWORK_CONNECTION_CAP - len(connections)
+		if len(external) > remaining:
+			omitted_connections += len(external) - remaining
+			external = external[:remaining]
+
+		return success_result(
+			{
+				"parentPath": scope,
+				"nodes": nodes,
+				"connections": connections,
+				"externalConnections": external,
+				"truncated": truncated,
+				"omittedNodes": omitted_nodes,
+				"omittedConnections": omitted_connections,
+				"warnings": warnings,
+			}
+		)
 
 	def get_node_detail(self, node_path: str) -> Result:
 		"""Get node at the specified path"""
@@ -1267,6 +1402,243 @@ def _parse_op_messages(
 		)
 
 	return entries
+
+
+# One call answers one level, so this ceiling is a safety net rather than a
+# useful budget: a level with more than this many wires is not a network a
+# model should receive in a single response, and a bug that multiplies edges
+# would otherwise grow the payload without bound.
+_NETWORK_CONNECTION_CAP = 5000
+
+
+def _coerce_bool(value: Any) -> bool:
+	"""Read a flag that may arrive as a query string.
+
+	TouchDesigner's WebServerDAT hands query parameters over as strings, so
+	``includeExternal=false`` reaches the service as "false" — truthy in
+	Python. Reading it with ``bool()`` would switch external collection on
+	when it was explicitly turned off.
+	"""
+
+	if isinstance(value, bool):
+		return value
+	if isinstance(value, str):
+		return value.strip().lower() in ("1", "true", "yes", "on")
+	return bool(value)
+
+
+def _coerce_int(value: Any, default: int) -> int:
+	"""Read an integer that may arrive as a query string."""
+
+	try:
+		return int(value)
+	except (TypeError, ValueError):
+		return default
+
+
+def _containing_comp_path(path: str) -> str:
+	"""Return the path of the COMP a node lives in."""
+
+	head = path.rsplit("/", 1)[0]
+	return head or "/"
+
+
+def _network_connection(
+	source_path: str,
+	source_index: int,
+	target_path: str,
+	target_index: int,
+) -> dict:
+	"""Build one connection in the API's endpoint shape."""
+
+	return {
+		"source": {"path": source_path, "connectorIndex": source_index},
+		"target": {"path": target_path, "connectorIndex": target_index},
+	}
+
+
+def _network_connection_sort_key(connection: dict) -> tuple:
+	"""Deterministic order: source path, source index, target path, target index."""
+
+	source = connection["source"]
+	target = connection["target"]
+	return (
+		source["path"],
+		source["connectorIndex"],
+		target["path"],
+		target["connectorIndex"],
+	)
+
+
+def _iter_connectors(node, attribute: str, path: str, warnings: list):
+	"""Yield (index, connector) for one connector side, or nothing.
+
+	The whole side is guarded because an operator without regular connectors
+	can raise instead of returning an empty list. One warning per side, not
+	one per index.
+	"""
+
+	try:
+		connectors = list(getattr(node, attribute))
+	except Exception as exc:
+		warnings.append(f"Could not read {attribute} of {path}: {str(exc)}")
+		return
+	yield from enumerate(connectors)
+
+
+def _iter_connector_connections(
+	connector, path: str, side: str, index: int, warnings: list
+):
+	"""Yield the far ends of one connector, or nothing.
+
+	Reading the list is guarded separately from iterating it: the attribute
+	may be absent, and the value may be a broken sequence. Both are the same
+	kind of answer — TouchDesigner could not tell us what is wired.
+	"""
+
+	try:
+		connections = connector.connections or []
+	except Exception as exc:
+		warnings.append(
+			f"Could not read {side} connector {index} of {path}: {str(exc)}"
+		)
+		return
+	try:
+		yield from list(connections)
+	except Exception as exc:
+		warnings.append(
+			f"Could not read {side} connector {index} of {path}: {str(exc)}"
+		)
+
+
+def _connection_other_end(
+	connection,
+	path: str,
+	side: str,
+	index: int,
+	warnings: list,
+) -> tuple:
+	"""Return (owner path, connector index) for a connection's far end.
+
+	A connection whose owner was deleted, or whose shape is not what
+	TouchDesigner documents, is skipped with a warning rather than trusted:
+	an invalid path would otherwise be sorted and serialized as if it were a
+	real operator.
+	"""
+
+	try:
+		owner = getattr(connection, "owner", None)
+		other_path = getattr(owner, "path", None) if owner is not None else None
+		other_index = getattr(connection, "index", None)
+		owner_valid = getattr(owner, "valid", True) if owner is not None else False
+	except Exception as exc:
+		# The far-end attributes are read from a connector TouchDesigner
+		# returned; a broken one must cost this connection, not the call.
+		warnings.append(
+			f"Could not read a {side} connection of {path} connector "
+			f"{index}: {str(exc)}"
+		)
+		return None, None
+	if owner is not None and not owner_valid:
+		warnings.append(
+			f"Skipped a {side} connection of {path} connector {index}: "
+			"the other operator is no longer valid"
+		)
+		return None, None
+	if not isinstance(other_path, str) or not other_path:
+		warnings.append(
+			f"Skipped a {side} connection of {path} connector {index}: "
+			"the other operator is no longer valid"
+		)
+		return None, None
+	if not isinstance(other_index, int):
+		warnings.append(
+			f"Skipped a {side} connection of {path} connector {index} to "
+			f"{other_path}: the connector index is missing"
+		)
+		return None, None
+	return other_path, other_index
+
+
+def _collect_network_connections(
+	node,
+	node_path: str,
+	scope: str,
+	listed: set,
+	include_external: bool,
+	warnings: list,
+) -> tuple:
+	"""Return (internal, external) wires touching one listed node.
+
+	Internal wires are found from the output side only: every internal wire
+	is an output connection of its source, so walking inputs as well would
+	duplicate each edge. External wires are read from both sides, because an
+	incoming wire from outside is visible only on the input connector.
+	"""
+
+	internal = []
+	external = []
+
+	for index, connector in _iter_connectors(
+		node, "outputConnectors", node_path, warnings
+	):
+		for connection in _iter_connector_connections(
+			connector, node_path, "output", index, warnings
+		):
+			other_path, other_index = _connection_other_end(
+				connection, node_path, "output", index, warnings
+			)
+			if other_path is None:
+				continue
+			if _containing_comp_path(other_path) == scope:
+				if other_path in listed:
+					internal.append(
+						_network_connection(
+							node_path,
+							index,
+							other_path,
+							other_index,
+						)
+					)
+				continue
+			if include_external:
+				external.append(
+					_network_connection(
+						node_path,
+						index,
+						other_path,
+						other_index,
+					)
+				)
+
+	if not include_external:
+		return internal, external
+
+	for index, connector in _iter_connectors(
+		node, "inputConnectors", node_path, warnings
+	):
+		for connection in _iter_connector_connections(
+			connector, node_path, "input", index, warnings
+		):
+			other_path, other_index = _connection_other_end(
+				connection, node_path, "input", index, warnings
+			)
+			if other_path is None:
+				continue
+			if _containing_comp_path(other_path) == scope:
+				# A sibling, listed or not, was already handled from its
+				# output side.
+				continue
+			external.append(
+				_network_connection(
+					other_path,
+					other_index,
+					node_path,
+					index,
+				)
+			)
+
+	return internal, external
 
 
 api_service = TouchDesignerApiService()

@@ -1,0 +1,19 @@
+type: object
+description: A direct child operator in a network listing.
+required:
+  - path
+  - name
+  - opType
+properties:
+  path:
+    type: string
+    description: >-
+      Absolute operator path. This is the node's identity in the payload;
+      TouchDesigner's numeric id is deliberately omitted because it is not
+      stable across saves.
+  name:
+    type: string
+    description: Operator name, unique among its siblings
+  opType:
+    type: string
+    description: TouchDesigner operator type, e.g. "noiseTOP"

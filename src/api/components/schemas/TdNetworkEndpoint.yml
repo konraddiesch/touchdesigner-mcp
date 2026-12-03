@@ -1,0 +1,15 @@
+type: object
+description: >-
+  One side of a wire. A source is always an output connector and a target is
+  always an input connector; connectorIndex is the index on that side.
+required:
+  - path
+  - connectorIndex
+properties:
+  path:
+    type: string
+    description: Absolute path of the operator owning the connector
+  connectorIndex:
+    type: integer
+    minimum: 0
+    description: Zero-based connector index on the endpoint's side

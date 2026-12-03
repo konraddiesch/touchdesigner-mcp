@@ -12,7 +12,7 @@ TouchDesigner is a node-based visual programming environment for real-time proce
 
 The MCP tools substitute for the two things a human normally does with the mouse: browsing the OP Create dialog (its category tabs mirror the six operator families below) and dragging wires between operators in the network editor. Every action described in this skill has a direct tool equivalent — there is no need to open TouchDesigner's UI to inspect, build, or debug a network reachable through these tools.
 
-Work through the bundled MCP tools rather than assuming network contents by memory: `get_td_info`, `get_td_nodes`, `get_td_node_parameters`, `get_td_node_errors`, `create_td_node`, `update_td_node_parameters`, `delete_td_node`, `exec_node_method`, `execute_python_script`, `get_td_classes`, `get_td_class_details`, `get_td_module_help`, `get_top_image`, and `describe_td_tools`. At runtime these are namespaced (e.g. `mcp__plugin_touchdesigner_touchdesigner__create_td_node`); refer to them by their logical name below and let the runtime prefix resolve automatically. When a tool's exact input shape is unclear, call `describe_td_tools` rather than guessing at parameter names.
+Work through the bundled MCP tools rather than assuming network contents by memory: `get_td_info`, `get_td_nodes`, `get_td_node_parameters`, `get_td_node_errors`, `get_td_network`, `create_td_node`, `update_td_node_parameters`, `delete_td_node`, `exec_node_method`, `execute_python_script`, `get_td_classes`, `get_td_class_details`, `get_td_module_help`, `get_top_image`, and `describe_td_tools`. At runtime these are namespaced (e.g. `mcp__plugin_touchdesigner_touchdesigner__create_td_node`); refer to them by their logical name below and let the runtime prefix resolve automatically. When a tool's exact input shape is unclear, call `describe_td_tools` rather than guessing at parameter names.
 
 ## Operator Families
 
@@ -53,7 +53,7 @@ TouchDesigner is pull-based and lazy: an operator recomputes ("cooks") only when
 
 ## Wiring Operators Together
 
-No dedicated "connect nodes" MCP tool exists. Wire operators together with `execute_python_script`, using the input/output connector arrays each operator exposes. Connector indices are operator-specific — an operator's second input is not always index `1` in the sense a caller assumes, and some operators expose more connectors than their UI suggests — so read the actual arrays (`print(len(op(path).inputConnectors))`) or `get_td_class_details` on the operator's class when wiring anything beyond a single-input chain:
+No dedicated "connect nodes" MCP tool exists. Read the existing wiring first with `get_td_network` on the parent COMP: it returns the nodes and the regular operator wires (`source[out] -> target[in]`) for exactly one level, without a project-wide scan, so you connect into the intended input instead of duplicating a wire. Then wire operators together with `execute_python_script`, using the input/output connector arrays each operator exposes. Connector indices are operator-specific — an operator's second input is not always index `1` in the sense a caller assumes, and some operators expose more connectors than their UI suggests — so read the actual arrays (`print(len(op(path).inputConnectors))`) or `get_td_class_details` on the operator's class when wiring anything beyond a single-input chain:
 
 ```python
 op("/project1/noise1").outputConnectors[0].connect(
@@ -75,7 +75,7 @@ Export and expression are not interchangeable — decide which behavior is wante
 
 Treat every network change as a loop, never a single fire-and-forget call:
 
-1. **Inspect** — call `get_td_nodes` on the parent path (and `get_td_node_parameters` on any node being modified) to see the real current state. Never assume a network's contents.
+1. **Inspect** — call `get_td_nodes` on the parent path, `get_td_network` to read how its children are wired, and `get_td_node_parameters` on any node being modified. Never assume a network's contents or wiring.
 2. **Create** — call `create_td_node` with the verified `nodeType` and `parentPath`.
 3. **Configure** — call `update_td_node_parameters` with lowercase parameter names confirmed via `get_td_node_parameters`.
 4. **Wire** — call `execute_python_script` to connect `inputConnectors`/`outputConnectors`, or to set an export/expression link.
@@ -90,7 +90,7 @@ Return to step 1 after any unexpected result — re-inspect the live state rathe
 - **Creating into the wrong parent.** Re-check `parentPath` with `get_td_nodes` immediately before creating, especially in deeply nested COMP hierarchies.
 - **Forgetting display/render flags.** A TOP/SOP/CHOP can be fully correct but invisible in the network editor or absent from a render because its display or render flag is off. Check flags via `get_td_node_parameters` or `exec_node_method` rather than assuming visibility follows from correct wiring.
 - **Confusing expression, export, and literal values.** Setting `par.tx = 5` overwrites any existing expression or export; setting `par.tx.expr = "..."` leaves a live formula; a parameter export binds a continuous channel. Choose deliberately, and confirm the export mechanism's exact API before scripting it.
-- **Assuming success without verification.** A tool call returning without an exception is not proof the network behaves as intended. Always close the loop with `get_td_node_errors` and, for visual work, `get_top_image`.
+- **Assuming success without verification.** A tool call returning without an exception is not proof the network behaves as intended. Always close the loop with `get_td_node_errors` and, for visual work, `get_top_image`. `get_td_network` shows the wire that was actually made, which is stronger evidence than the connect call returning.
 - **Crossing families without a converter.** A TOP output cannot feed a CHOP input (or vice versa) through a plain wire — use the matching `xToY` converter operator, or an export/expression link for parameter-level cross-family driving.
 
 ## Additional Resources

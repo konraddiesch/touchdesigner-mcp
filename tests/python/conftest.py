@@ -17,18 +17,72 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "td" / "modules"))
 
 
+class FakeConnector:
+	"""One side of a wire, mirroring the slice of ``Connector`` TD exposes.
+
+	``connections`` holds the connectors on the opposite side; each carries
+	its own ``owner`` and ``index``, which is what a walker reads back as the
+	far end. Walking a node's ``outputConnectors`` therefore yields the
+	target input connectors, and walking ``inputConnectors`` yields the source
+	output ones.
+	"""
+
+	def __init__(self, owner, index: int, is_input: bool):
+		self.owner = owner
+		self.index = index
+		self.isInput = is_input
+		self.isOutput = not is_input
+		self.connections = []
+
+	def connect(self, other):
+		"""Wire this connector to ``other``, an OP or a connector.
+
+		Accepts both TouchDesigner spellings: from the output side
+		``out.connect(op)``, and from the input side ``in.connect(op)``. Both
+		sides record the wire so either can be walked.
+		"""
+
+		if self.isOutput:
+			target = (
+				other.inputConnectors[0] if hasattr(other, "inputConnectors") else other
+			)
+			self.connections.append(target)
+			target.connections.append(self)
+		else:
+			source = (
+				other.outputConnectors[0]
+				if hasattr(other, "outputConnectors")
+				else other
+			)
+			source.connections.append(self)
+			self.connections.append(source)
+		return self
+
+
 class FakeOp:
-	"""The slice of OP the error parser touches.
+	"""The slice of OP the error parser and network reader touch.
 
 	``errors``/``warnings`` are absent unless a test asks for them, which is
 	how an older TouchDesigner build without ``OP.warnings`` behaves.
 	"""
 
-	def __init__(self, path: str, op_type: str = "constantTOP"):
+	def __init__(
+		self,
+		path: str,
+		op_type: str = "constantTOP",
+		inputs: int = 1,
+		outputs: int = 1,
+	):
 		self.path = path
 		self.name = path.rsplit("/", 1)[-1] or "root"
 		self.OPType = op_type
 		self.valid = True
+		self.inputConnectors = [
+			FakeConnector(self, index, is_input=True) for index in range(inputs)
+		]
+		self.outputConnectors = [
+			FakeConnector(self, index, is_input=False) for index in range(outputs)
+		]
 		# A COMP is the only operator that can have children, and TouchDesigner
 		# marks it in the type name — every COMP family ends in "COMP"
 		# (baseCOMP, geometryCOMP, containerCOMP). `get_nodes` guards on this
@@ -149,16 +203,20 @@ def scene():
 		ops=(),
 		op_type: str = "baseCOMP",
 		healthy=(),
+		inputs: int = 1,
+		outputs: int = 1,
 	):
 		_fake_td.ops.clear()
 		_fake_td.op_raises = False
 		_fake_td.op_raises_for = set()
 		_fake_td.answer_with = {}
 		for path in ops:
-			_fake_td.ops[path] = FakeOp(path)
+			_fake_td.ops[path] = FakeOp(path, inputs=inputs, outputs=outputs)
 		for path in healthy:
-			_fake_td.ops[path] = FakeOp(path).with_streams(errors="", warnings="")
-		node = FakeOp(queried, op_type)
+			_fake_td.ops[path] = FakeOp(
+				path, inputs=inputs, outputs=outputs
+			).with_streams(errors="", warnings="")
+		node = FakeOp(queried, op_type, inputs=inputs, outputs=outputs)
 		_fake_td.ops[queried] = node
 		return node
 

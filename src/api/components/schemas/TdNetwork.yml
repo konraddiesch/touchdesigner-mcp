@@ -1,0 +1,60 @@
+type: object
+description: >-
+  Read-only wiring of the direct children of exactly one COMP. Regular operator
+  wires only; COMP hierarchy connectors are out of scope.
+required:
+  - parentPath
+  - nodes
+  - connections
+  - externalConnections
+  - truncated
+  - omittedNodes
+  - omittedConnections
+  - warnings
+properties:
+  parentPath:
+    type: string
+    description: Absolute path of the COMP whose direct children were read
+  nodes:
+    type: array
+    description: Child operators, sorted by path and capped by maxNodes
+    items:
+      $ref: ./TdNetworkNode.yml
+  connections:
+    type: array
+    description: >-
+      Wires with both endpoints among the listed children, sorted by source
+      path, source connector index, target path, target connector index
+    items:
+      $ref: ./TdNetworkConnection.yml
+  externalConnections:
+    type: array
+    description: >-
+      Wires that leave parentPath, empty unless includeExternal was true.
+      Sorted like connections.
+    items:
+      $ref: ./TdNetworkConnection.yml
+  truncated:
+    type: boolean
+    description: >-
+      True when more children matched the pattern than maxNodes allowed to be
+      read.
+  omittedNodes:
+    type: integer
+    minimum: 0
+    description: Number of matching children left unread because of maxNodes
+  omittedConnections:
+    type: integer
+    minimum: 0
+    description: >-
+      Number of wires left out because the connection hard cap was exceeded.
+      Per-node and per-connector read failures are reported in warnings
+      instead.
+  warnings:
+    type: array
+    description: >-
+      Non-fatal problems encountered while reading nodes or connectors. The
+      rest of the payload is still returned; a broken connector never fails
+      the whole call.
+    items:
+      type: string

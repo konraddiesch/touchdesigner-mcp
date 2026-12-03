@@ -20,6 +20,7 @@ import {
 	getModuleHelp as apiGetModuleHelp,
 	getNodeDetail as apiGetNodeDetail,
 	getNodeErrors as apiGetNodeErrors,
+	getNodeNetwork as apiGetNodeNetwork,
 	getNodes as apiGetNodes,
 	getTdInfo as apiGetTdInfo,
 	getTdPythonClassDetails as apiGetTdPythonClassDetails,
@@ -32,6 +33,7 @@ import {
 	type GetModuleHelpParams,
 	type GetNodeDetailParams,
 	type GetNodeErrorsParams,
+	type GetNodeNetworkParams,
 	type GetNodesParams,
 	type UpdateNodeBody,
 } from "../gen/endpoints/TouchDesignerAPI.js";
@@ -46,6 +48,7 @@ export interface ITouchDesignerApi {
 	getNodes: typeof apiGetNodes;
 	getNodeDetail: typeof apiGetNodeDetail;
 	getNodeErrors: typeof apiGetNodeErrors;
+	getNodeNetwork: typeof apiGetNodeNetwork;
 	createNode: typeof apiCreateNode;
 	updateNode: typeof apiUpdateNode;
 	deleteNode: typeof apiDeleteNode;
@@ -65,6 +68,7 @@ const defaultApiClient: ITouchDesignerApi = {
 	getModuleHelp: apiGetModuleHelp,
 	getNodeDetail: apiGetNodeDetail,
 	getNodeErrors: apiGetNodeErrors,
+	getNodeNetwork: apiGetNodeNetwork,
 	getNodes: apiGetNodes,
 	getTdInfo: apiGetTdInfo,
 	getTdPythonClassDetails: apiGetTdPythonClassDetails,
@@ -393,6 +397,17 @@ export class TouchDesignerClient {
 			"Checking node errors",
 			() => this.api.getNodeErrors(params),
 			{ nodePath: params.nodePath },
+		);
+	}
+
+	/**
+	 * Get the wiring of one COMP's direct children
+	 */
+	async getNodeNetwork(params: GetNodeNetworkParams) {
+		return this.apiCall(
+			"Reading node network",
+			() => this.api.getNodeNetwork(params),
+			{ parentPath: params.parentPath },
 		);
 	}
 

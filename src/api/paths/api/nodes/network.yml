@@ -1,0 +1,69 @@
+get:
+  summary: Get the wiring of one COMP's direct children
+  description: >-
+    Reads the read-only network topology of exactly one COMP: its direct child
+    operators and the regular operator wires between them. This is not a
+    project-wide scan. Internal connections have both endpoints among the
+    listed children; connections to unlisted siblings (excluded by pattern or
+    maxNodes) are omitted, while external connections leave the COMP and are
+    only included when includeExternal is true. Nodes are sorted by path and
+    connections by source path, source connector index, target path, and
+    target connector index. v1 covers regular operator wires only
+    (inputConnectors/outputConnectors); COMP hierarchy connectors
+    (inputCOMPConnectors/outputCOMPConnectors) are out of scope.
+  operationId: get_node_network
+  parameters:
+    - name: parentPath
+      description: Absolute path to the COMP whose direct children are read. e.g., "/project1"
+      in: query
+      required: true
+      schema:
+        type: string
+        description: e.g., "/project1"
+    - name: pattern
+      description: Optional glob matched against child names, e.g. "noise*". Only direct children are searched.
+      in: query
+      required: false
+      schema:
+        type: string
+        description: e.g., "noise*"
+    - name: includeExternal
+      description: Include connections that leave parentPath. Default false.
+      in: query
+      required: false
+      schema:
+        type: boolean
+        description: Include connections with an endpoint outside parentPath
+        default: false
+    - name: maxNodes
+      description: Maximum number of child nodes read, applied after the pattern filter and path sort. Default 200.
+      in: query
+      required: false
+      schema:
+        type: integer
+        description: Maximum child nodes to read
+        default: 200
+        minimum: 1
+        maximum: 1000
+  responses:
+    "200":
+      description: Network topology of the requested COMP's direct children
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - success
+              - data
+              - error
+            properties:
+              success:
+                type: boolean
+                description: Whether the operation was successful
+              data:
+                anyOf:
+                  - $ref: ../../../index.yml#/components/schemas/TdNetwork
+                  - type: "null"
+              error:
+                type: [string, "null"]
+                description: Error message if the operation was not successful

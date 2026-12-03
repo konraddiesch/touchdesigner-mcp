@@ -46,6 +46,7 @@ Tools allow AI agents to perform actions in TouchDesigner.
 | `get_td_classes`        | Gets a list of TouchDesigner Python classes.                       |
 | `get_td_info`           | Gets information about the TouchDesigner server environment.       |
 | `get_td_module_help`    | Gets Python help() documentation for TouchDesigner modules/classes.|
+| `get_td_network`        | Reads the wiring of one COMP's direct children: nodes and internal connections, plus external connections on request. Read-only, one level, capped by `maxNodes`. |
 | `get_td_node_errors`    | Checks errors **and warnings** on a node and its descendants. Missing files, dangling references and shader failures are warnings, so no errors does not mean healthy. |
 | `get_td_node_parameters`| Gets the parameters of a specific node.                            |
 | `get_td_nodes`          | Gets nodes under a parent path, with optional filtering.           |
