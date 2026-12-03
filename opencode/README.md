@@ -3,21 +3,25 @@
 Personal [opencode](https://opencode.ai) configuration for driving a live TouchDesigner
 instance through this repository's MCP server. Nothing in here is packaged for Codex or
 Claude — `npm run plugin:sync` copies only `plugin/touchdesigner/skills/`, and these files
-use opencode frontmatter (`mode`, `temperature`, `permission`, `agent`) that no other
-client understands. The directory exists so the harness has a versioned home next to the
-skill it drives.
+use opencode frontmatter (`mode`, `temperature`, `permission`/`permissions`, `agent`)
+that no other client understands. The directory exists so the harness has a versioned
+home next to the skill it drives.
 
 | File | Installed as |
 |---|---|
 | `agents/td.md` | `~/.config/opencode/agent/td.md` — primary agent, preflight + golden loop, `ask` on delete/script |
+| `agents/td-reviewer.md` | `~/.config/opencode/agent/td-reviewer.md` — read-only live-state auditor (TD get/describe/wiki + Code Mode only; no writes, no shell) |
 | `commands/td.md` | `~/.config/opencode/command/td.md` — `/td <task>`, runs in the `td` agent |
+| `commands/td-review.md` | `~/.config/opencode/command/td-review.md` — `/td-review <task>`, runs in the `td-reviewer` agent |
 | `instructions/td-always.md` | referenced from `opencode.jsonc` → `"instructions"`: ambient TD rules that apply in **every** agent and mode, including the built-in `plan` agent |
 
 ## Install (symlinks, so edits here take effect immediately)
 
 ```bash
-ln -sfn "$PWD/opencode/agents/td.md"   ~/.config/opencode/agent/td.md
+ln -sfn "$PWD/opencode/agents/td.md" ~/.config/opencode/agent/td.md
+ln -sfn "$PWD/opencode/agents/td-reviewer.md" ~/.config/opencode/agent/td-reviewer.md
 ln -sfn "$PWD/opencode/commands/td.md" ~/.config/opencode/command/td.md
+ln -sfn "$PWD/opencode/commands/td-review.md" ~/.config/opencode/command/td-review.md
 ```
 
 The `touchdesigner-mcp` skill itself is packaged content and lives in the plugin source:
@@ -59,9 +63,34 @@ ones, so every other agent — `build`, `plan`, `general`, `explore`, subagents 
 the read-only set and never sees `create_td_node`, `update_td_node_parameters`,
 `delete_td_node`, `exec_node_method` or `execute_python_script` in its tool list.
 
+`agents/td-reviewer.md` is the read-only counterpart. Its `permissions` list denies
+everything, then re-allows `read`/`glob`/`grep`/`skill` and Code Mode (`execute`,
+additionally allowed for scripted reads; it also exposes raw `fetch` — the prompt
+restricts it to the TD MCP namespaces). The TD families it re-allows are only the
+already-globally-allowed `touchdesigner_get_*`, `touchdesigner_describe_*` and
+`touchdesigner-wiki_*`; there is deliberately no `touchdesigner_*` allow, because that
+would re-open the write tools. `shell`, `edit`, `subagent`, `webfetch` and `websearch`
+stay denied by the catch-all, and `.env*` reads are denied explicitly. Code review
+remains `reviewer`; `td-reviewer` only audits the live TD state.
+
+`agents/td.md` still uses the V1 `permission` map. OpenCode reads a Markdown agent as
+one format, so adding a V2 `permissions` list to that file would make it read as V2 and
+ignore the V1 `permission` map (with a log warning), dropping the TD write rules. The
+harness therefore does not add a `subagent` allowlist to `td.md`; the guaranteed
+handoff is `/td-review`, which runs in the `td-reviewer` agent. Converting `td.md` to
+native V2 `permissions` (which could then allow `subagent: td-reviewer` and deny the
+rest) is a separate change.
+
 Verified live: with the rules in place the `build` agent's catalog held exactly the
-nine read-only TD tools. Changing the agent frontmatter needs an opencode restart;
+read-only TD tool set. Changing the agent frontmatter needs an opencode restart;
 changing `opencode.jsonc` is picked up without one.
+
+Verified in an isolated opencode instance (`XDG_CONFIG_HOME` copy, `--standalone`):
+the `td-reviewer` frontmatter resolves with the rules above; effective decisions deny
+`shell`, `edit`, `subagent`, `webfetch`, `websearch`, every TD write tool and `.env*`
+reads, and allow the TD read families (`get_*`/`describe_*`/wiki) plus
+`read`/`glob`/`grep`/`skill` and Code Mode. Loading it in the real session still needs
+the symlink above and an opencode restart.
 
 Adding the `instructions` entry was picked up mid-session as well (the file was injected
 into the running session without a restart). If a new or moved file does not show up,
