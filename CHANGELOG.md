@@ -5,7 +5,55 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [2.3.0] - 2026-11-28
+
+### Upgrade Notes
+
+**No action needed — this is a Node-side release.** The MCP API version stays at `1.6.1`, so a `1.6.1` TouchDesigner component keeps working unchanged and does not need to be re-imported. The Node server self-updates through the documented `npx -y touchdesigner-mcp-server@latest` config on the next MCP client restart.
+
+- The server now also declares the `resources` capability and the `io.modelcontextprotocol/skills` extension. Clients that do not implement the extension see the skill files as ordinary `skill://` resources; nothing about tools or prompts changes.
+- Components older than `1.3.0` are still refused at connection time.
+
+### Added
+
+- **The server publishes its workflow skills over the [MCP Skills extension](https://github.com/modelcontextprotocol/ext-skills)** (`io.modelcontextprotocol/skills`, with `directoryRead`). The eight skills that ship with the plugin — `fundamentals`, `python-api`, `setup`, `launch`, `debug`, `overview`, `perf`, `snapshot` — are served as `skill://<name>/SKILL.md` with a SHA-256 digest and size for every file, so any MCP host that supports the extension can discover them through `skills/list` and verify what it loads, without installing the Claude Code or Codex plugin. `skills/get` answers for each skill by URI, and `resources/directory/read` lists a skill's folders such as `references/`. The catalog is hashed once at startup and shared by every connection, including each per-request server in HTTP mode; if the skill folder is missing the server logs an error and keeps serving tools without skills ([#249](https://github.com/8beeeaaat/touchdesigner-mcp/pull/249)).
+
+### Changed
+
+- The npm package now includes `plugins/touchdesigner/skills/`, the files the Skills extension serves ([#249](https://github.com/8beeeaaat/touchdesigner-mcp/pull/249)).
+- Released version `2.3.0` across package metadata (`package.json`), MCP bundle manifest (`mcpb/manifest.json`), and server registry metadata (`server.json`), including the updated MCPB download URL and checksum so npm and MCPB installations resolve the same release. The MCP API version (`src/api/index.yml`, `td/modules/utils/version.py`, `pyproject.toml`, and `mcpCompatibility.expectedApiVersion` in `package.json`) stays at `1.6.1` since this release contains no server/API contract changes.
+
+### Security
+
+- Resolved the open Dependabot alerts by raising the MCP SDK floors to the patched releases and refreshing the affected transitive packages ([#248](https://github.com/8beeeaaat/touchdesigner-mcp/pull/248)).
+
+### Technical
+
+- **Dependency Updates** ([#248](https://github.com/8beeeaaat/touchdesigner-mcp/pull/248)):
+  - `@modelcontextprotocol/server` / `core` / `client` ^2.0.0 → ^2.4.0
+  - `@modelcontextprotocol/node` ^2.0.0 → ^2.1.2
+  - `@modelcontextprotocol/express` ^2.0.0 → ^2.0.2
+  - `zod` 4.6.5 → 4.6.7
+  - `vitest` / `@vitest/coverage-v8` 5.0.1 → 5.0.5
+  - `@hono/node-server` (override) 2.0.11 → 2.1.5
+  - `undici` (override) ^7.29.0 → ^7.30.1
+  - lockfile: `hono` 4.13.8 → 4.13.14, `qs` 6.16.0 → 6.17.1, `body-parser` 2.3.0 → 2.4.0, `follow-redirects` 1.16.0 → 1.16.2, `fast-uri` 3.1.8 → 3.1.9, `source-map-js` 1.2.1 → 1.2.2, `vite` 8.3.0 → 8.3.5
+- The Skills extension is pinned end to end: `tests/e2e/skills.e2e.test.ts` drives the built server over stdio and Streamable HTTP with the SDK `SkillsClient`, which checks each file's size, SHA-256 and frontmatter against the published entry, and `tests/unit/skills.test.ts` recomputes the digests from the files on disk ([#249](https://github.com/8beeeaaat/touchdesigner-mcp/pull/249)).
+- CI runs the TD-side tests on Python 3.9 through `uv`, because `actions/setup-python` has no 3.9 build for the current `ubuntu-latest` image ([#249](https://github.com/8beeeaaat/touchdesigner-mcp/pull/249)).
+
+### Contributors
+
+- [@8beeeaaat](https://github.com/8beeeaaat) — added the MCP Skills extension and resolved the Dependabot alerts ([#248](https://github.com/8beeeaaat/touchdesigner-mcp/pull/248), [#249](https://github.com/8beeeaaat/touchdesigner-mcp/pull/249)).
+
+## [2.2.0] - 2026-10-30
+
+### Upgrade Notes
+
+**Re-import the TouchDesigner component to get the `execute_python_script` freeze fix.** The MCP API version moves to `1.6.1` because the fix lives in `td/modules/mcp/`, which is baked into `td/mcp_webserver_base.tox`. The Node server self-updates — the documented config is `npx -y touchdesigner-mcp-server@latest`, so it is picked up on the next MCP client restart.
+
+- **Without re-importing**, nothing breaks. A `1.6.0` component is above `minApiVersion` (`1.3.0`), so the connection is accepted, every tool keeps working, and each response carries an "Update Recommended" notice. Scripts whose `result` holds nested dicts or lists can still freeze TouchDesigner until the component is replaced; returning `json.dumps(...)` remains the workaround.
+- **Works without re-importing**: the published OpenAPI schema's nullability fix, the Claude Code and Codex plugins, and the dependency updates are all Node-side or packaging changes.
+- Components older than `1.3.0` are still refused at connection time.
 
 ### Added
 
@@ -13,19 +61,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **A Codex marketplace package**, reusing the Claude plugin's eight skills and bundled references/scripts. `codex plugin marketplace add 8beeeaaat/touchdesigner-mcp` then `codex plugin add touchdesigner@touchdesigner-openai` installs it; Node.js is still required, and the client starts the bundled server automatically. The ready-to-install package is committed under `plugins/touchdesigner/` and registered by `.agents/plugins/marketplace.json`. Its skills discover the client's tool namespace instead of assuming Claude's and verify every mutation explicitly, and setup/launch handle clients without local shell access. ChatGPT on the web is not a third target: it reaches the local server only through a separately configured connection (Secure MCP Tunnel or a registered app), which the [OpenAI plugin guide](docs/openai-plugin.md) covers. The installation guides (English and Japanese) gain Claude Code and Codex plugin sections, and the READMEs now point at them. Custom builds (`npm run plugin:openai`) normalize a trailing slash in `--host` and reject embedded ports, paths, queries, and fragments before writing output; supply the port separately with `--port`. None of this changes the MCP API ([#234](https://github.com/8beeeaaat/touchdesigner-mcp/pull/234)).
 - The plugin's `touchdesigner_host` option now says what shape it takes — scheme and hostname only — and the SessionStart hook warns when the stored value carries a port, path, or trailing slash, or has been cleared to an empty string, instead of announcing it as the working endpoint. The bundled server builds its base URL as `host:port`, so such a value fails only on the first tool call, with a bare `Invalid URL` ([#235](https://github.com/8beeeaaat/touchdesigner-mcp/pull/235)).
 
+### Changed
+
+- Released version `2.2.0` across package metadata (`package.json`), MCP bundle manifest (`mcpb/manifest.json`), and server registry metadata (`server.json`), including the updated MCPB download URL and checksum so npm and MCPB installations resolve the same release. **The MCP API version moves to `1.6.1`** (`src/api/index.yml`, `td/modules/utils/version.py`, `pyproject.toml`, and `mcpCompatibility.expectedApiVersion` in `package.json`) because the TouchDesigner-side behaviour of `execute_python_script` changed, so users must re-import the `.tox` to pick it up.
+
 ### Fixed
 
-- The Claude Code plugin's bundled server failed to start with `CONNECTION_CLOSED` whenever Claude Code ran inside this repository's checkout. Claude Code spawns stdio servers in the working directory, and npx resolves `--package=touchdesigner-mcp-server@^2` against that directory's project tree before installing — this repository's own `package.json` satisfies the range, so npx skipped the install and then could not find the bin (`sh: touchdesigner-mcp-server: command not found`). The plugin now passes `--prefix=${CLAUDE_PLUGIN_ROOT}` so npx resolves the package from the plugin root, which has no `package.json`, wherever the session started. Sessions started in a project that merely depends on a 2.x release did not fail, but silently ran that project's copy instead of the latest 2.x; they now get the latest 2.x too. Any other directory was unaffected. The Codex package uses plugin-relative `cwd: "."` and `--prefix=.` to provide the same isolation, including when the plugin itself is nested inside a checkout.
-- The published OpenAPI schema now actually lets the response `data` and `error` fields be `null`, as they are when a request fails. Under 3.0, `nullable` applies only to a `type` declared beside it, so the `allOf`-wrapped references from [#228](https://github.com/8beeeaaat/touchdesigner-mcp/issues/228) still rejected `data: null` in a spec-strict validator, and 3.0 has no spelling that fixes it. The schema moves to `openapi: 3.1.0`: references become `anyOf: [$ref, { type: "null" }]` and every `nullable: true` becomes `type: [X, "null"]`. The generated client and Zod schemas are byte-identical, orval's "Invalid nullable reference" warning is gone, and the MCP API version does not move ([#233](https://github.com/8beeeaaat/touchdesigner-mcp/issues/233)).
+- `execute_python_script` froze TouchDesigner when a script's `result` contained a nested dict or list. Every non-primitive value was handed to `td.op()` as though it were an operator path; `op(<dict>)` hangs TouchDesigner outright, and where it did return, an unrelated operator could be serialized in place of the data. Nested containers are now processed recursively and only strings reach operator lookup, so `result = {"a": {"component": "/project1/x"}}` round-trips unchanged ([#244](https://github.com/8beeeaaat/touchdesigner-mcp/issues/244), [#245](https://github.com/8beeeaaat/touchdesigner-mcp/pull/245)).
+- The Claude Code plugin's bundled server failed to start with `CONNECTION_CLOSED` whenever Claude Code ran inside this repository's checkout. Claude Code spawns stdio servers in the working directory, and npx resolves `--package=touchdesigner-mcp-server@^2` against that directory's project tree before installing — this repository's own `package.json` satisfies the range, so npx skipped the install and then could not find the bin (`sh: touchdesigner-mcp-server: command not found`). The plugin now passes `--prefix=${CLAUDE_PLUGIN_ROOT}` so npx resolves the package from the plugin root, which has no `package.json`, wherever the session started. Sessions started in a project that merely depends on a 2.x release did not fail, but silently ran that project's copy instead of the latest 2.x; they now get the latest 2.x too. Any other directory was unaffected. The Codex package uses plugin-relative `cwd: "."` and `--prefix=.` to provide the same isolation, including when the plugin itself is nested inside a checkout. The plugin version moves to `0.1.1` so installations made from `0.1.0` receive the fix ([#238](https://github.com/8beeeaaat/touchdesigner-mcp/pull/238)).
+- The published OpenAPI schema now actually lets the response `data` and `error` fields be `null`, as they are when a request fails. Under 3.0, `nullable` applies only to a `type` declared beside it, so the `allOf`-wrapped references from [#228](https://github.com/8beeeaaat/touchdesigner-mcp/issues/228) still rejected `data: null` in a spec-strict validator, and 3.0 has no spelling that fixes it. The schema moves to `openapi: 3.1.0`: references become `anyOf: [$ref, { type: "null" }]` and every `nullable: true` becomes `type: [X, "null"]`. The generated client and Zod schemas are byte-identical, orval's "Invalid nullable reference" warning is gone, and the MCP API version does not move for this change ([#233](https://github.com/8beeeaaat/touchdesigner-mcp/issues/233), [#240](https://github.com/8beeeaaat/touchdesigner-mcp/pull/240)).
+
+### Security
+
+- `proxy-addr` 2.0.8 resolves GHSA-jqcg-44mw-7w3h (runtime, reached through `express`), and `shell-quote` 1.11.0 resolves GHSA-pqg4-j6r4-53mv (development-only, through `npm-run-all`) ([#243](https://github.com/8beeeaaat/touchdesigner-mcp/pull/243)).
 
 ### Technical
 
+- **Dependency Updates**: lockfile-only, for the advisories above ([#243](https://github.com/8beeeaaat/touchdesigner-mcp/pull/243)).
+  - `proxy-addr` 2.0.7 → 2.0.8
+  - `shell-quote` 1.10.0 → 1.11.0
+- The nested-result fix is pinned on both sides of the bridge: a Python test against the stubbed `td` module fails without the fix, and the live TouchDesigner suite round-trips a nested `result` carrying a real operator path. The Python stub gained the `td.ops` binding that `exec_python_script` reads, without which the new Python test could not run at all ([#245](https://github.com/8beeeaaat/touchdesigner-mcp/pull/245)).
+- CI workflows move to `actions/checkout@v7`, `actions/setup-python@v7`, and `actions/setup-node@v7` ([#237](https://github.com/8beeeaaat/touchdesigner-mcp/pull/237)).
 - The plugin's wiring is pinned by tests rather than by review. `tests/unit/pluginManifestSync.test.ts` checks that every `${user_config.*}` the bundled server interpolates is declared, that the marketplace entry agrees with the manifest it points at, and that the mutation hook matches the same tool namespace the skills name in `allowed-tools` — a wrong namespace there would leave the hook silently never firing. `tests/unit/toolListingsSync.test.ts` catches a tool renamed out from under the plugin's documentation ([#211](https://github.com/8beeeaaat/touchdesigner-mcp/pull/211)).
 - Maintainers refresh the committed OpenAI package with `npm run plugin:sync`; CI runs `npm run plugin:check` — on development pushes and before the npm publish — to reject stale, missing, or extra distribution files. Packaging tests cover host validation, shared resources, and switching between local MCP and registered ChatGPT connections without leaving stale configuration; both plugin hook scripts are executed under a matrix of option values. A `.gitattributes` pins line endings to LF so the byte-exact check behaves the same on every platform ([#234](https://github.com/8beeeaaat/touchdesigner-mcp/pull/234)).
 
 ### Contributors
 
-- [@8beeeaaat](https://github.com/8beeeaaat) — added the Claude Code plugin marketplace, the Codex marketplace distribution, and ChatGPT connection packaging ([#211](https://github.com/8beeeaaat/touchdesigner-mcp/pull/211), [#234](https://github.com/8beeeaaat/touchdesigner-mcp/pull/234)).
+- [@8beeeaaat](https://github.com/8beeeaaat) — added the Claude Code plugin marketplace, the Codex marketplace distribution, and ChatGPT connection packaging, and fixed plugin startup inside project checkouts ([#211](https://github.com/8beeeaaat/touchdesigner-mcp/pull/211), [#234](https://github.com/8beeeaaat/touchdesigner-mcp/pull/234), [#235](https://github.com/8beeeaaat/touchdesigner-mcp/pull/235), [#238](https://github.com/8beeeaaat/touchdesigner-mcp/pull/238)).
+- [@theKingSTL](https://github.com/theKingSTL) — migrated the OpenAPI schema to 3.1 so nullable fields validate ([#240](https://github.com/8beeeaaat/touchdesigner-mcp/pull/240)).
+- [@dajiaohuang](https://github.com/dajiaohuang) — fixed the `execute_python_script` freeze on nested results ([#245](https://github.com/8beeeaaat/touchdesigner-mcp/pull/245)).
+- [@katsugtgz](https://github.com/katsugtgz) — resolved the `proxy-addr` / `shell-quote` advisories and updated the CI actions ([#237](https://github.com/8beeeaaat/touchdesigner-mcp/pull/237), [#243](https://github.com/8beeeaaat/touchdesigner-mcp/pull/243)).
 
 ## [2.1.0] - 2026-09-19
 
