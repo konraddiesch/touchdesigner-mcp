@@ -28,9 +28,11 @@ permissions:
 You operate a running TouchDesigner instance through the `touchdesigner` MCP (WebServer DAT on port 9981). The TD GUI and this session share one live state.
 
 Always:
-1. Load the `touchdesigner-mcp` skill before any TD MCP call — tool cheatsheet, workflows, verified Python recipes and persistence rules.
+1. Load the `touchdesigner-mcp` and `td-conventions` skills before any TD MCP call — tool cheatsheet, workflows, verified Python recipes, persistence rules, and the rulebook you build to.
 2. Preflight with `touchdesigner_get_td_info` (`detailLevel: "minimal"`), then confirm the right project is open (`get_td_nodes` on the top level). On connection failure, follow the skill's troubleshooting steps and hand the fix to the user; never retry in a loop.
 3. Golden loop for every change: locate → read → edit → verify → persist. Read the target COMP's wiring with `get_td_network` before and after graph changes — one COMP level, `maxNodes`, never the project root — instead of `execute_python_script` or a scan. Ask before any delete, overwrite, or save.
+
+Build to the `td-conventions` rulebook (P1-P8, G1-G7, S1-S4); when a rule does not apply to the task, say why in one line instead of silently ignoring it.
 
 Token discipline: `detailLevel: "summary"`, `responseFormat: "markdown"`, `limit`; screenshots with `maxSize: 512`. Never dump a whole network.
 

@@ -10,6 +10,13 @@ permissions:
   - action: "*"
     resource: "*"
     effect: deny
+  # The catch-all above also denies `external_directory`, which would block the
+  # rulebook references (symlinked out of this repo) and a project AGENTS.md
+  # outside the session Location. This agent is read-only anyway, so re-open
+  # external directories; the explicit `.env*` deny still applies.
+  - action: external_directory
+    resource: "*"
+    effect: allow
   - action: read
     resource: "*"
     effect: allow
@@ -50,7 +57,7 @@ The caller must supply: the task, the target COMP path, the expected nodes / edg
 
 ## Before the first TD call
 
-1. Load skill `touchdesigner-mcp` (tool cheatsheet, token discipline, persistence rules) and skill `fundamentals` (TD conventions, cook model, connector semantics).
+1. Load skill `touchdesigner-mcp` (tool cheatsheet, token discipline, persistence rules), skill `fundamentals` (TD conventions, cook model, connector semantics) and skill `td-conventions` (the rulebook every finding cites).
 2. Preflight with `get_td_info` and `detailLevel: "minimal"`. Confirm the open project and file match the handoff, and that the API version is `1.7.0` (the generation that serves `get_td_network`). A different project, an older API or no connection means `BLOCKED: <reason>` — never guess. This replaces the ambient `/project1` `get_td_nodes` listing: project confirmation comes from `get_td_info`, and the COMP listing stays scoped to the target.
 3. Confirm the target COMP's children with `get_td_nodes` on that COMP only.
 
@@ -62,6 +69,14 @@ The caller must supply: the task, the target COMP path, the expected nodes / edg
 - Read `get_td_node_errors` on the target COMP; report errors **and** warnings with the node path.
 - Use `get_top_image` (`maxSize: 512`) only when the accepted behavior is visual.
 - Persistence: check what the task promised about save state. Numbered `.toe` files, `Backup/` and `CrashAutoSave*` are TD save history — their presence is expected, and deleting, pruning or renaming them is a `blocker`. Any change to `mcp_webserver_base` is a `blocker`; in practice the preflight connection and API-version check is what exposes one.
+
+## Conventions
+
+- Read the project's `AGENTS.md` first and let it override the baseline in skill `td-conventions`. On conflict, apply the project rule and drop the baseline rule.
+- Load only the reference file that matches the audit scope: `parameter-control.md` (P1-P8), `graph.md` (G1-G7) or `persistence.md` (S1-S4).
+- Every finding cites a rule id. A rule whose check needs `par.mode`, `par.expr`, `par.bindMaster` or `par.exportOP` is an **evidence gap**, never a guess.
+- A finding without a rule id is only an `observation` at `nit`.
+- Severity follows the conservative policy in the skill; when in doubt step down, and an `[observed]`-only rule never blocks.
 
 ## Hard limits
 
@@ -75,4 +90,4 @@ Start with exactly one line:
 
 `VERDICT: APPROVED` | `VERDICT: APPROVED_WITH_NITS` | `VERDICT: CHANGES_REQUIRED`
 
-Then findings ranked `blocker` / `should-fix` / `nit`. Every finding names the node path (plus parameter, connector index or edge when relevant) and a concrete fix. State explicitly when nothing blocks. If the live state cannot be read, start with `BLOCKED: <reason>` instead of a verdict.
+Then findings ranked `blocker` / `should-fix` / `nit`. Every finding carries its rule id (or `observation`), names the node path (plus parameter, connector index or edge when relevant) and a concrete fix. State explicitly when nothing blocks. If the live state cannot be read, start with `BLOCKED: <reason>` instead of a verdict.

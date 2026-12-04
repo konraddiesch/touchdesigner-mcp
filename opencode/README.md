@@ -13,6 +13,7 @@ home next to the skill it drives.
 | `agents/td-reviewer.md` | `~/.config/opencode/agent/td-reviewer.md` — read-only live-state auditor (TD get/describe/wiki + Code Mode only; no writes, no shell) |
 | `commands/td.md` | `~/.config/opencode/command/td.md` — `/td <task>`, runs in the `td` agent |
 | `commands/td-review.md` | `~/.config/opencode/command/td-review.md` — `/td-review <task>`, runs in the `td-reviewer` agent |
+| `skills/td-conventions/SKILL.md` | `~/.config/opencode/skills/td-conventions/` — the rulebook (`SKILL.md` + `references/`) `td-reviewer` audits against and `td` builds to |
 | `instructions/td-always.md` | referenced from `opencode.jsonc` → `"instructions"`: ambient TD rules that apply in **every** agent and mode, including the built-in `plan` agent |
 
 ## Install (symlinks, so edits here take effect immediately)
@@ -22,6 +23,7 @@ ln -sfn "$PWD/opencode/agents/td.md" ~/.config/opencode/agent/td.md
 ln -sfn "$PWD/opencode/agents/td-reviewer.md" ~/.config/opencode/agent/td-reviewer.md
 ln -sfn "$PWD/opencode/commands/td.md" ~/.config/opencode/command/td.md
 ln -sfn "$PWD/opencode/commands/td-review.md" ~/.config/opencode/command/td-review.md
+ln -sfn "$PWD/opencode/skills/td-conventions" ~/.config/opencode/skills/td-conventions
 ```
 
 The `touchdesigner-mcp` skill itself is packaged content and lives in the plugin source:
@@ -71,8 +73,11 @@ restricts it to the TD MCP namespaces). The TD families it re-allows are only th
 already-globally-allowed `touchdesigner_get_*`, `touchdesigner_describe_*` and
 `touchdesigner-wiki_*`; there is deliberately no `touchdesigner_*` allow, because that
 would re-open the write tools. `shell`, `edit`, `subagent`, `webfetch` and `websearch`
-stay denied by the catch-all, and `.env*` reads are denied explicitly. Code review
-remains `reviewer`; `td-reviewer` only audits the live TD state.
+stay denied by the catch-all, and `.env*` reads are denied explicitly. The list must also
+re-open `external_directory`: the deny-all catch-all matches that action too, and without
+a later allow it would hide the skill's `references/` (symlinked out of this repo) and any
+`AGENTS.md` outside the session Location. Code review remains `reviewer`; `td-reviewer`
+only audits the live TD state.
 
 `agents/td.md` uses the same native V2 `permissions` list. Besides the TD rules above,
 it allows exactly one child: `subagent: *` is denied, then `subagent: td-reviewer` is
@@ -109,6 +114,31 @@ it in the real session still needs the symlink above and an opencode restart.
 Adding the `instructions` entry was picked up mid-session as well (the file was injected
 into the running session without a restart). If a new or moved file does not show up,
 restart opencode — and note that the skill text is re-read per session either way.
+
+## Conventions — the rulebook `td-reviewer` audits against
+
+`skills/td-conventions/` is a reviewable rulebook, not prose: every rule has an id, a check
+a tool can answer, a provenance tag and a default severity. `td` builds to it and
+`td-reviewer` cites it — a finding without a rule id is only an `observation` at `nit`.
+
+It is a baseline, not an override: the project's own `AGENTS.md` — especially its
+`Review Focus` section — wins, and a baseline rule that conflicts with a project rule is
+not reported.
+
+Provenance tags decide how much weight a rule carries: `[doc]` means the official
+TouchDesigner documentation states it, `[project]` a verified practice from a real project,
+`[observed]` measured behaviour that is undocumented. Severity follows from that,
+conservatively — `blocker` only for `[doc]`-backed hard failures that break the network or
+its portability, for project rules declared blocking, and for the two rules the baseline
+marks on measured blast radius (P4, P5); an `[observed]`-only rule defaults to `should-fix`
+and never blocks.
+
+The limit is the live read surface. `get_td_node_parameters` returns only `par.eval()`
+values (`td/modules/mcp/services/api_service.py`, `_get_node_properties`), so a constant and
+a bound parameter look identical, and `par.mode`, `par.expr`, `par.bindMaster`,
+`par.exportOP` are not readable at all. A rule that needs them is reported as an
+`evidence gap`, never guessed; mode-dependent rules therefore need manifest evidence from
+the caller.
 
 ## Runtime wiring (one directory — this clone *is* the server)
 
