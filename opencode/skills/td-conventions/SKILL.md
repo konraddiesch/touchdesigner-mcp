@@ -69,18 +69,18 @@ also license a claim about expression text.
 
 ## Evidence gaps
 
-The live read surface does not expose four attributes today: `par.mode` (constant,
-expression, bind or export), `par.expr` / `par.bindExpr`, `par.bindMaster` (the real bind
-source) and `par.exportOP` / `par.exportSource`. They are all parameter attributes; a rule
-that needs anything else — G3's display/render flags, for example — names its own gap in its
-`Check`.
-
-`get_td_node_parameters` returns only `par.eval()` values
+By default `get_td_node_parameters` returns only `par.eval()` values
 (`td/modules/mcp/services/api_service.py`, `_get_node_properties`), so a constant and a
-bound parameter are indistinguishable in the payload. `get_td_network` describes each node
-only by `path`, `name` and `opType`, so flags and parameter modes are not in its answer.
+bound parameter are indistinguishable in that payload. Pass `includeParameterModes: true`
+to add a `parameterModes` map keyed by parameter name: each entry carries `mode`
+(`constant | expression | export | bind`) plus `expr`, `bindExpr`, `bindMaster`,
+`exportOP` and `exportSource`, read without evaluating the parameter. Every parameter is
+listed, constant ones included; an absent entry means that parameter's wiring could not be
+read, which is an evidence gap, not a constant.
 
-Rules that depend on those attributes need **manifest evidence supplied by the caller** — a
-read-back from the Textport, a project note, or an explicit statement of what was done.
-Without it, report an evidence gap for that rule id. Do not infer a mode from a value, and do
-not treat a plausible number as proof of a binding.
+What remains unreadable is outside parameter control: display/render flags (G3) and cooking
+state. `get_td_network` describes each node only by `path`, `name` and `opType`, so flags
+are not in its answer either. Rules that depend on those need **manifest evidence supplied
+by the caller** — a read-back from the Textport, a project note, or an explicit statement of
+what was done. Without it, report an evidence gap for that rule id. Do not infer a mode from
+a value, and do not treat a plausible number as proof of a binding.

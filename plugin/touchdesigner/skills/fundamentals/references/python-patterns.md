@@ -56,7 +56,7 @@ Set a live formula instead of a constant by writing to `.expr`, a Python express
 op("/project1/geo1").par.tx.expr = "op('lfo1')[0]"
 ```
 
-Assigning a plain value to the parameter directly (`par.tx = 5`) clears any existing expression and switches the parameter back to a constant. These are mutually exclusive states for a given parameter — decide which one is wanted before writing to it, and read the parameter's current mode if the prior state is unknown, rather than assuming it was already a constant. `get_td_node_parameters` cannot answer that question: it reports `par.eval()` per parameter and nothing else, so a parameter driven by an expression or an export is indistinguishable there from a constant holding the same value — exactly the case where an unwitting write destroys a live link. Read the mode itself with `execute_python_script`:
+Assigning a plain value to the parameter directly (`par.tx = 5`) clears any existing expression and switches the parameter back to a constant. These are mutually exclusive states for a given parameter — decide which one is wanted before writing to it, and read the parameter's current mode if the prior state is unknown, rather than assuming it was already a constant. `get_td_node_parameters` answers the mode question: pass `includeParameterModes: true` and read `parameterModes.tx.mode` (`constant`, `expression`, `bind`, `export`) plus the `expr`, `bindExpr`, `bindMaster` and `exportOP` wiring — read without evaluating the parameter, so a live link is visible before a write destroys it. On a component older than the flag, fall back to `execute_python_script`:
 
 ```python
 par = op("/project1/geo1").par.tx

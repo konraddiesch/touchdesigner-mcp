@@ -234,7 +234,7 @@ console.log(nodes.nodes?.map(node => node.path));`,
 	defineTool({
 		category: "nodes",
 		description:
-			"Get node parameters with concise/detailed formatting (detailLevel+limit supported)",
+			"Get node parameters with concise/detailed formatting (detailLevel+limit supported). Pass includeParameterModes: true to see each parameter's mode and wiring (expression, bind master, export operator); without it only evaluated values are returned.",
 		errorComment: REFERENCE_COMMENT,
 		example: `import { getTdNodeParameters } from './servers/touchdesigner/getTdNodeParameters';
 

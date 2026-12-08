@@ -59,12 +59,69 @@ class FakeConnector:
 		return self
 
 
+class FakePar:
+	"""The slice of Par the parameter-mode reader touches.
+
+	Values live in a dict and are served through ``__getattr__`` so a test can
+	make exactly one attribute raise. That is how a TouchDesigner build that
+	cannot read ``par.mode`` or ``par.exportOP`` behaves, and it is the case
+	the reader must survive without losing the other attributes.
+	"""
+
+	_DEFAULTS = {
+		"mode": "constant",
+		"expr": "",
+		"bindExpr": "",
+		"bindMaster": None,
+		"exportOP": None,
+		"exportSource": None,
+	}
+
+	def __init__(self, name: str, value=None, **attributes):
+		self._attributes = dict(self._DEFAULTS)
+		self._attributes.update(attributes)
+		self._value = 0 if value is None else value
+		self.name = name
+
+	def __getattr__(self, name):
+		if name in self._attributes:
+			value = self._attributes[name]
+			if isinstance(value, Exception):
+				raise value
+			return value
+		raise AttributeError(name)
+
+	def eval(self):
+		return self._value
+
+
+class FakeParModeMember:
+	"""One member of the ``td.ParMode`` enum, as the reader compares against it."""
+
+	def __init__(self, name: str):
+		self.name = name
+
+	def __str__(self):
+		return f"ParMode.{self.name}"
+
+
+class FakeParMode:
+	"""Stands in for ``td.ParMode``; the four members a parameter can have."""
+
+	CONSTANT = FakeParModeMember("CONSTANT")
+	EXPRESSION = FakeParModeMember("EXPRESSION")
+	EXPORT = FakeParModeMember("EXPORT")
+	BIND = FakeParModeMember("BIND")
+
+
 class FakeOp:
-	"""The slice of OP the error parser and network reader touch.
+	"""The slice of OP the error parser, network reader and parameter reader touch.
 
 	``errors``/``warnings`` are absent unless a test asks for them, which is
 	how an older TouchDesigner build without ``OP.warnings`` behaves.
 	"""
+
+	_next_id = 0
 
 	def __init__(
 		self,
@@ -72,11 +129,14 @@ class FakeOp:
 		op_type: str = "constantTOP",
 		inputs: int = 1,
 		outputs: int = 1,
+		pars=(),
 	):
 		self.path = path
 		self.name = path.rsplit("/", 1)[-1] or "root"
 		self.OPType = op_type
 		self.valid = True
+		FakeOp._next_id += 1
+		self.id = FakeOp._next_id
 		self.inputConnectors = [
 			FakeConnector(self, index, is_input=True) for index in range(inputs)
 		]
@@ -98,6 +158,18 @@ class FakeOp:
 		# `reports()` sets either stream explicitly.
 		self.errors = lambda recurse=True: "  Error: something"
 		self.warnings = lambda recurse=True: ""
+		self._pars = list(pars)
+
+	def add_par(self, par):
+		"""Attach a parameter to this operator, as a real one always has."""
+
+		self._pars.append(par)
+		return par
+
+	def pars(self, pattern="*"):
+		"""Return attached parameters matching ``pattern``, as ``OP.pars`` does."""
+
+		return [par for par in self._pars if fnmatch.fnmatchcase(par.name, pattern)]
 
 	def findChildren(self, name=None, depth=None):
 		"""Return registered operators that are descendants of this one.
@@ -191,6 +263,8 @@ _fake_td = FakeTd()
 _td_module = types.ModuleType("td")
 _td_module.op = lambda path: _fake_td.op(path)
 _td_module.ops = lambda *paths: [n for p in paths if (n := _fake_td.op(p))]
+_td_module.ParMode = FakeParMode
+_td_module.OP = FakeOp
 sys.modules.setdefault("td", _td_module)
 
 

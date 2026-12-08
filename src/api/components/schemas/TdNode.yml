@@ -18,3 +18,13 @@ properties:
   properties:
     type: object
     additionalProperties: true
+  parameterModes:
+    type: object
+    additionalProperties:
+      $ref: ./TdParameterMode.yml
+    description: >-
+      Control wiring keyed by parameter name, present only when
+      includeParameterModes was requested. Every parameter is listed, constant
+      ones included; an absent entry means that parameter's wiring could not be
+      read. Values here are not evaluated, so reading this adds no eval() cost
+      and does not duplicate the properties map.

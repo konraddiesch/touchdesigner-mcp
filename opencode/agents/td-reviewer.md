@@ -58,7 +58,7 @@ The caller must supply: the task, the target COMP path, the expected nodes / edg
 ## Before the first TD call
 
 1. Load skill `touchdesigner-mcp` (tool cheatsheet, token discipline, persistence rules), skill `fundamentals` (TD conventions, cook model, connector semantics) and skill `td-conventions` (the rulebook every finding cites).
-2. Preflight with `get_td_info` and `detailLevel: "minimal"`. Confirm the open project and file match the handoff, and that the API version is `1.7.0` (the generation that serves `get_td_network`). A different project, an older API or no connection means `BLOCKED: <reason>` — never guess. This replaces the ambient `/project1` `get_td_nodes` listing: project confirmation comes from `get_td_info`, and the COMP listing stays scoped to the target.
+2. Preflight with `get_td_info` and `detailLevel: "minimal"`. Confirm the open project and file match the handoff, and that the API version is `1.8.0` (the generation that serves `get_td_network` and parameter modes). A different project, an older API or no connection means `BLOCKED: <reason>` — never guess. This replaces the ambient `/project1` `get_td_nodes` listing: project confirmation comes from `get_td_info`, and the COMP listing stays scoped to the target.
 3. Confirm the target COMP's children with `get_td_nodes` on that COMP only.
 
 ## Audit
@@ -74,7 +74,7 @@ The caller must supply: the task, the target COMP path, the expected nodes / edg
 
 - Read the project's `AGENTS.md` first and let it override the baseline in skill `td-conventions`. On conflict, apply the project rule and drop the baseline rule.
 - Load only the reference file that matches the audit scope: `parameter-control.md` (P1-P8), `graph.md` (G1-G7) or `persistence.md` (S1-S4).
-- Every finding cites a rule id. A rule whose check needs `par.mode`, `par.expr`, `par.bindMaster` or `par.exportOP` is an **evidence gap**, never a guess.
+- Every finding cites a rule id. Request `includeParameterModes: true` on `get_td_node_parameters` and read `parameterModes` for `mode`, `expr`, `bindMaster` and `exportOP`; a rule that needs display/render flags or cooking state is an **evidence gap**, never a guess.
 - A finding without a rule id is only an `observation` at `nit`.
 - Severity follows the conservative policy in the skill; when in doubt step down, and an `[observed]`-only rule never blocks.
 

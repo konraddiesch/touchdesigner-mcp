@@ -29,7 +29,9 @@ class IApiService(Protocol):
 	def get_td_python_classes(self) -> Result: ...
 	def get_td_python_class_details(self, class_name: str) -> Result: ...
 	def get_module_help(self, module_name: str) -> Result: ...
-	def get_node_detail(self, node_path: str) -> Result: ...
+	def get_node_detail(
+		self, node_path: str, include_parameter_modes: bool = False
+	) -> Result: ...
 	def get_node_errors(self, node_path: str) -> Result: ...
 	def get_node_network(
 		self,
@@ -292,7 +294,9 @@ class TouchDesignerApiService(IApiService):
 			}
 		)
 
-	def get_node_detail(self, node_path: str) -> Result:
+	def get_node_detail(
+		self, node_path: str, include_parameter_modes: bool = False
+	) -> Result:
 		"""Get node at the specified path"""
 
 		node = td.op(node_path)
@@ -301,6 +305,8 @@ class TouchDesignerApiService(IApiService):
 			return error_result(f"Node not found at path: {node_path}")
 
 		node_info = self._get_node_summary(node)
+		if _coerce_bool(include_parameter_modes):
+			node_info["parameterModes"] = self._get_parameter_modes(node)
 		return success_result(node_info)
 
 	def get_node_errors(self, node_path: str) -> Result:
@@ -793,6 +799,52 @@ class TouchDesignerApiService(IApiService):
 				return error_result("Failed to update any properties")
 			else:
 				return error_result("No matching properties to update")
+
+	def _get_parameter_modes(self, node) -> dict:
+		"""Read each parameter's control wiring without evaluating it.
+
+		Opt-in because the map repeats every parameter name a second time, and
+		because keeping ``eval()`` out of it is the point: ``_get_node_properties``
+		already reports values, so this only needs the mode and the expression,
+		bind or export that drives the parameter. Reading those attributes does
+		not cook anything.
+
+		Every parameter is listed, constant ones included. A parameter whose
+		``mode`` cannot be read is left out - ``mode`` is required, and the
+		schema documents an absent entry as "wiring could not be read". Each
+		wiring attribute has its own guard, so one unreadable attribute never
+		drops the rest of the entry.
+		"""
+
+		modes = {}
+		try:
+			pars = node.pars("*")
+		except Exception as exc:
+			log_message(
+				f"Error reading parameters of {getattr(node, 'path', '?')}: {str(exc)}",
+				LogLevel.WARNING,
+			)
+			return modes
+
+		for par in pars:
+			mode = _read_parameter_mode(par)
+			if mode is None:
+				continue
+			try:
+				name = par.name
+			except Exception as exc:
+				log_message(f"Error reading parameter name: {str(exc)}", LogLevel.DEBUG)
+				continue
+			modes[name] = {
+				"mode": mode,
+				"expr": _read_par_attribute(par, "expr", ""),
+				"bindExpr": _read_par_attribute(par, "bindExpr", ""),
+				"bindMaster": _read_wiring_target(par, "bindMaster"),
+				"exportOP": _read_wiring_target(par, "exportOP"),
+				"exportSource": _read_par_attribute(par, "exportSource", None),
+			}
+
+		return modes
 
 	def _get_node_properties(self, node):
 		params_dict = {}
@@ -1409,6 +1461,82 @@ def _parse_op_messages(
 # model should receive in a single response, and a bug that multiplies edges
 # would otherwise grow the payload without bound.
 _NETWORK_CONNECTION_CAP = 5000
+
+
+def _read_parameter_mode(par) -> Optional[str]:
+	"""Map ``par.mode`` to the lowercase schema enum, or None if unreadable.
+
+	``td.ParMode`` is the authority when the build exposes it. Older builds
+	fall back to the enum's string form, which still carries the member name
+	("ParMode.EXPORT"). The mode is the one field that cannot default: an
+	entry without it would claim a wiring the schema does not allow.
+	"""
+
+	try:
+		mode = par.mode
+	except Exception as exc:
+		log_message(
+			f"Error reading mode of parameter {getattr(par, 'name', '?')}: {str(exc)}",
+			LogLevel.DEBUG,
+		)
+		return None
+
+	par_mode = getattr(td, "ParMode", None)
+	if par_mode is not None:
+		for name in ("CONSTANT", "EXPRESSION", "EXPORT", "BIND"):
+			member = getattr(par_mode, name, None)
+			if member is not None and mode == member:
+				return name.lower()
+
+	fallback = str(mode).rsplit(".", 1)[-1].lower()
+	if fallback in ("constant", "expression", "export", "bind"):
+		return fallback
+
+	log_message(f"Unknown parameter mode: {mode!r}", LogLevel.DEBUG)
+	return None
+
+
+def _read_par_attribute(par, attribute: str, default):
+	"""Read one parameter attribute, returning ``default`` if it is unreadable."""
+
+	try:
+		value = getattr(par, attribute)
+	except Exception as exc:
+		log_message(f"Error reading parameter {attribute}: {str(exc)}", LogLevel.DEBUG)
+		return default
+
+	return default if value is None else value
+
+
+def _read_wiring_target(par, attribute: str) -> Optional[str]:
+	"""Read a bind/export target without evaluating it.
+
+	The target is a node or parameter object. A path is the stable spelling;
+	when the object has none, its string form is the only thing left. It is
+	never evaluated, so reading the wiring cannot cook the node.
+	"""
+
+	try:
+		target = getattr(par, attribute)
+	except Exception as exc:
+		log_message(f"Error reading parameter {attribute}: {str(exc)}", LogLevel.DEBUG)
+		return None
+
+	if target is None:
+		return None
+
+	# Resolving the target is a read of its own: a stale or destroyed operator
+	# can raise from ``.path``, and ``getattr(..., None)`` only swallows
+	# AttributeError. One bad target must not fail the whole call.
+	try:
+		path = getattr(target, "path", None)
+		return path if path is not None else str(target)
+	except Exception as exc:
+		log_message(
+			f"Error resolving parameter {attribute} target: {str(exc)}",
+			LogLevel.DEBUG,
+		)
+		return None
 
 
 def _coerce_bool(value: Any) -> bool:

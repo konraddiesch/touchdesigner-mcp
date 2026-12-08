@@ -133,12 +133,14 @@ its portability, for project rules declared blocking, and for the two rules the 
 marks on measured blast radius (P4, P5); an `[observed]`-only rule defaults to `should-fix`
 and never blocks.
 
-The limit is the live read surface. `get_td_node_parameters` returns only `par.eval()`
-values (`td/modules/mcp/services/api_service.py`, `_get_node_properties`), so a constant and
-a bound parameter look identical, and `par.mode`, `par.expr`, `par.bindMaster`,
-`par.exportOP` are not readable at all. A rule that needs them is reported as an
-`evidence gap`, never guessed; mode-dependent rules therefore need manifest evidence from
-the caller.
+The limit is the live read surface. By default `get_td_node_parameters` returns only
+`par.eval()` values (`td/modules/mcp/services/api_service.py`, `_get_node_properties`), so a
+constant and a bound parameter look identical. Pass `includeParameterModes: true` to add a
+`parameterModes` map with each parameter's `mode` and its `expr`, `bindExpr`, `bindMaster`,
+`exportOP` and `exportSource`, read without evaluating the parameter; an absent entry means
+the wiring could not be read. Display/render flags and cooking state remain unreadable, so a
+rule that needs them is reported as an `evidence gap`, never guessed; those rules still need
+manifest evidence from the caller.
 
 ## Runtime wiring (one directory — this clone *is* the server)
 

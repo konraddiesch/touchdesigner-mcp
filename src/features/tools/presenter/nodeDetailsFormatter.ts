@@ -5,7 +5,10 @@
  * Used by GET_TD_NODE_PARAMETERS tool.
  */
 
-import type { TdNode } from "../../../gen/endpoints/TouchDesignerAPI.js";
+import type {
+	TdNode,
+	TdParameterMode,
+} from "../../../gen/endpoints/TouchDesignerAPI.js";
 import {
 	DEFAULT_PRESENTER_FORMAT,
 	type PresenterFormat,
@@ -135,11 +138,15 @@ function formatSummary(
 	text += `Name: ${data.name}\n`;
 	text += `\nProperties (${propertyEntries.length}):\n\n`;
 
+	const parameterModes = data.parameterModes;
 	const propsForContext: Array<{ name: string; value: string }> = [];
 	for (const [key, value] of items) {
 		const formattedValue = formatPropertyValue(value);
-		text += `  ${key}: ${formattedValue}\n`;
-		propsForContext.push({ name: key, value: formattedValue });
+		const wiring = parameterModes
+			? formatParameterWiring(parameterModes[key])
+			: "";
+		text += `  ${key}: ${formattedValue}${wiring}\n`;
+		propsForContext.push({ name: key, value: `${formattedValue}${wiring}` });
 	}
 
 	if (truncated) {
@@ -184,6 +191,43 @@ function formatDetailed(
 		},
 		payloadFormat,
 	);
+}
+
+/**
+ * Wiring suffix for a parameter, or an empty string when it is constant or
+ * its mode is not in the payload. Only non-constant modes add anything, so a
+ * payload without `parameterModes` renders exactly as before.
+ */
+function formatParameterWiring(mode: TdParameterMode | undefined): string {
+	if (!mode) {
+		return "";
+	}
+
+	switch (mode.mode) {
+		case "expression":
+			return " [expression]";
+		case "bind": {
+			const target = mode.bindMaster ?? mode.bindExpr;
+			return target ? ` [bind ← ${truncateWiring(target)}]` : " [bind]";
+		}
+		case "export": {
+			const target = mode.exportOP ?? mode.exportSource;
+			return target ? ` [export ← ${truncateWiring(target)}]` : " [export]";
+		}
+		default:
+			return "";
+	}
+}
+
+const WIRING_DISPLAY_LIMIT = 50;
+
+/**
+ * Truncate a wiring target the way `formatPropertyValue` truncates a string.
+ */
+function truncateWiring(value: string): string {
+	return value.length > WIRING_DISPLAY_LIMIT
+		? `${value.substring(0, WIRING_DISPLAY_LIMIT)}...`
+		: value;
 }
 
 /**

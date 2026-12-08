@@ -24,7 +24,9 @@ node's parameter made on the consumer's side is the violation.
 **Why:** The shortcut resolves from any depth and survives moving the component; an
 absolute path breaks a `.tox` the moment it is loaded elsewhere.
 **Check:** `parentshortcut` is set on the COMP (visible in the parameter payload). Which
-children actually resolve through it — their `par.expr` texts — needs manifest evidence.
+children actually resolve through it — their `par.expr` texts — read
+`get_td_node_parameters` with `includeParameterModes: true` and inspect `expr` in
+`parameterModes`.
 **Provenance:** [doc] Parent Shortcut.
 **Default:** should-fix
 
@@ -34,8 +36,9 @@ children actually resolve through it — their `par.expr` texts — needs manife
 across N expressions.
 **Why:** A duplicated formula drifts: each copy is edited independently, and the network
 ends up with two control surfaces that disagree.
-**Check:** `bindMaster` / `bindExpr` per consumer — evidence gap today. Report the gap; do
-not infer a binding from equal values.
+**Check:** `bindMaster` / `bindExpr` per consumer — read `get_td_node_parameters` with
+`includeParameterModes: true` and inspect `parameterModes.<name>.bindMaster` and
+`.bindExpr`. Do not infer a binding from equal values.
 **Provenance:** [doc] Binding, Parameter Mode.
 **Default:** should-fix
 
@@ -46,8 +49,8 @@ not infer a binding from equal values.
 BIND parameter loses its binding is measured, not documented — so this is the project's
 rule, not a doc fact. It is marked `blocker` because it destroys every affected bind at
 once and silently.
-**Check:** `par.mode` and `par.bindMaster` — evidence gap today. Without manifest evidence
-the write cannot be audited.
+**Check:** `par.mode` and `par.bindMaster` — read `get_td_node_parameters` with
+`includeParameterModes: true` and inspect `parameterModes.<name>.mode` and `.bindMaster`.
 **Provenance:** [project] `td-dc-visuals/AGENTS.md` "Parameter control bus"; the
 interaction itself is undocumented.
 **Default:** blocker
@@ -93,7 +96,9 @@ themselves there, so report neither as a failure.
 scattered deep nodes.
 **Why:** A single export node is the one place to read and to break; scattered exports
 cannot be enumerated from the COMP boundary and go stale without notice.
-**Check:** `exportOP` / `exportSource` — evidence gap today.
+**Check:** `exportOP` / `exportSource` — read `get_td_node_parameters` with
+`includeParameterModes: true` and inspect `parameterModes.<name>.exportOP` and
+`.exportSource`.
 **Provenance:** [project] `td-dc-visuals/AGENTS.md` "Parameter control bus"; [doc]
 Parameter for the export mechanism.
 **Default:** should-fix

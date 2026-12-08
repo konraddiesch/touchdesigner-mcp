@@ -10,6 +10,20 @@ get:
       schema:
         type: string
         description: e.g., "/project1/textTOP"
+    - description: >-
+        Include each parameter's mode and control wiring (expression, bind
+        master, export operator) in the response. Defaults to false, which
+        returns only evaluated values.
+      in: query
+      name: includeParameterModes
+      required: false
+      schema:
+        type: boolean
+        default: false
+        description: >-
+          When true, the TdNode payload gains a parameterModes map keyed by
+          parameter name. An absent entry means that parameter's wiring could
+          not be read.
   responses:
     "200":
       description: Node properties
