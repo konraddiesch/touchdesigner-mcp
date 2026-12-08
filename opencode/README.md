@@ -13,7 +13,6 @@ home next to the skill it drives.
 | `agents/td-reviewer.md` | `~/.config/opencode/agent/td-reviewer.md` — read-only live-state auditor (TD get/describe/wiki + Code Mode only; no writes, no shell) |
 | `commands/td.md` | `~/.config/opencode/command/td.md` — `/td <task>`, runs in the `td` agent |
 | `commands/td-review.md` | `~/.config/opencode/command/td-review.md` — `/td-review <task>`, runs in the `td-reviewer` agent |
-| `skills/td-conventions/SKILL.md` | `~/.config/opencode/skills/td-conventions/` — the rulebook (`SKILL.md` + `references/`) `td-reviewer` audits against and `td` builds to |
 | `instructions/td-always.md` | referenced from `opencode.jsonc` → `"instructions"`: ambient TD rules that apply in **every** agent and mode, including the built-in `plan` agent |
 
 ## Install (symlinks, so edits here take effect immediately)
@@ -23,7 +22,6 @@ ln -sfn "$PWD/opencode/agents/td.md" ~/.config/opencode/agent/td.md
 ln -sfn "$PWD/opencode/agents/td-reviewer.md" ~/.config/opencode/agent/td-reviewer.md
 ln -sfn "$PWD/opencode/commands/td.md" ~/.config/opencode/command/td.md
 ln -sfn "$PWD/opencode/commands/td-review.md" ~/.config/opencode/command/td-review.md
-ln -sfn "$PWD/opencode/skills/td-conventions" ~/.config/opencode/skills/td-conventions
 ```
 
 The `touchdesigner-mcp` skill itself is packaged content and lives in the plugin source:
@@ -117,30 +115,18 @@ restart opencode — and note that the skill text is re-read per session either 
 
 ## Conventions — the rulebook `td-reviewer` audits against
 
-`skills/td-conventions/` is a reviewable rulebook, not prose: every rule has an id, a check
-a tool can answer, a provenance tag and a default severity. `td` builds to it and
-`td-reviewer` cites it — a finding without a rule id is only an `observation` at `nit`.
+The rulebook is **not** part of this fork: it lives in the personal opencode config
+(`~/.config/opencode/skills/td-conventions/`) so it applies to every project, not only to a
+checkout of this one. `td` builds to it and `td-reviewer` cites its rule ids (P1-P8, G1-G7,
+S1-S4); a finding without a rule id is only an `observation` at `nit`.
 
-It is a baseline, not an override: the project's own `AGENTS.md` — especially its
-`Review Focus` section — wins, and a baseline rule that conflicts with a project rule is
-not reported.
-
-Provenance tags decide how much weight a rule carries: `[doc]` means the official
-TouchDesigner documentation states it, `[project]` a verified practice from a real project,
-`[observed]` measured behaviour that is undocumented. Severity follows from that,
-conservatively — `blocker` only for `[doc]`-backed hard failures that break the network or
-its portability, for project rules declared blocking, and for the two rules the baseline
-marks on measured blast radius (P4, P5); an `[observed]`-only rule defaults to `should-fix`
-and never blocks.
-
-The limit is the live read surface. By default `get_td_node_parameters` returns only
-`par.eval()` values (`td/modules/mcp/services/api_service.py`, `_get_node_properties`), so a
-constant and a bound parameter look identical. Pass `includeParameterModes: true` to add a
-`parameterModes` map with each parameter's `mode` and its `expr`, `bindExpr`, `bindMaster`,
-`exportOP` and `exportSource`, read without evaluating the parameter; an absent entry means
-the wiring could not be read. Display/render flags and cooking state remain unreadable, so a
-rule that needs them is reported as an `evidence gap`, never guessed; those rules still need
-manifest evidence from the caller.
+The project's own `AGENTS.md` — especially its `Review Focus` section — overrides the
+baseline. Rules carry a provenance tag (`[doc]`, `[project]`, `[observed]`) that drives a
+conservative default severity, and the live read surface limits what can be checked: by
+default `get_td_node_parameters` returns only `par.eval()` values, while
+`includeParameterModes: true` adds each parameter's `mode` and its `expr`, `bindExpr`,
+`bindMaster`, `exportOP` and `exportSource`. Display/render flags and cooking state stay
+unreadable, so a rule that needs them is an `evidence gap`, never a guess.
 
 ## Runtime wiring (one directory — this clone *is* the server)
 
